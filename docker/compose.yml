@@ -89,6 +89,56 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Memory service: the team memory as its own service (docs/MEMORY.md →
+  # Memory service). REST API with a token, plus an inbox folder that is
+  # ingested on its own. It writes to the same Qdrant collection the agents
+  # and the Telegram bridge search, so what you add here they find.
+  # Same image, its own process: restart or deploy it without the rest.
+  memory:
+    image: ${AGENT_CANVAS_IMAGE:-agent-canvas:local}
+    container_name: agent-canvas-memory
+    restart: unless-stopped
+    init: true
+    entrypoint: ["node", "/opt/agent-canvas/memory-service.mjs"]
+    # Only what it needs: none of the LLM or Telegram secrets in .env.
+    environment:
+      MEMORY_API_TOKEN: ${MEMORY_API_TOKEN:-}
+      MEMORY_COLLECTION: ${MEMORY_COLLECTION:-agent-memory}
+      MEMORY_EMBEDDING_MODEL: ${MEMORY_EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      QDRANT_URL: ${QDRANT_URL-http://qdrant:6333}
+      MEMORY_API_HOST: 0.0.0.0
+      MEMORY_API_PORT: "8765"
+      MEMORY_INBOX: /memory-inbox
+      MEMORY_STATE_DIR: /data
+      FASTEMBED_CACHE_PATH: /data/fastembed
+      KNOWLEDGE_ROOTS: /projects,/documents
+    ports:
+      - "${MEMORY_BIND_ADDRESS:-127.0.0.1}:${MEMORY_API_PORT:-8765}:8765"
+    volumes:
+      - memory-data:/data
+      - ${MEMORY_INBOX_DIR:-./memory-inbox}:/memory-inbox
+      # Same paths as agent-canvas, so notes land in the same workspaces.
+      - ${PROJECTS_DIR:-./projects}:/projects:ro
+      - ${DOCUMENTS_DIR:-./documents}:/documents:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8765/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    depends_on:
+      qdrant:
+        condition: service_started
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   # Docker-in-Docker: an isolated engine where agents build images and run
   # containers for tests. It never sees the host's Docker or its containers.
   # Opt-in (profile "docker"). Privileged, and reachable only on the compose
@@ -123,4 +173,5 @@ volumes:
   openhands-state:
   claude-login:
   qdrant-data:
+  memory-data:
   docker-data:

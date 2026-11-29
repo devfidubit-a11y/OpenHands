@@ -220,6 +220,13 @@ COPY scripts/memory-watcher.mjs /opt/agent-canvas/memory-watcher.mjs
 COPY scripts/memory-watcher-lib.mjs /opt/agent-canvas/memory-watcher-lib.mjs
 COPY scripts/knowledge-lib.mjs /opt/agent-canvas/knowledge-lib.mjs
 COPY scripts/knowledge-mcp.mjs /opt/agent-canvas/knowledge-mcp.mjs
+# Team memory core (shared by knowledge MCP, Telegram and the memory service)
+# and the memory service itself (the `memory` service in compose.yml).
+COPY scripts/memory-core.mjs /opt/agent-canvas/memory-core.mjs
+COPY scripts/memory-service.mjs /opt/agent-canvas/memory-service.mjs
+# The memory service's volume (/data): owned by the runtime user, so a new
+# named volume is initialised writable.
+RUN mkdir -p /data && chown 10001:10001 /data
 # safe-branch: backed-up feature branches and a pre-commit risk check that
 # agents run before pushing (change-safety-guard skill).
 COPY scripts/safe-branch.mjs /opt/agent-canvas/safe-branch.mjs

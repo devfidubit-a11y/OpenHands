@@ -92,6 +92,19 @@ Every note records where it belongs:
 | `workspace`      | The whole repository, across topics.                                                                              |
 | `todo`           | Everything. Use it only when asked.                                                                               |
 
+Global notes have no workspace. They are the stack docs and any data added
+to the [memory service](#memory-service) without a workspace. These notes
+are shared knowledge, so `tema` and `workspace` searches include them too.
+
+The search is hybrid. It combines two searches and fuses their rankings:
+
+- **Semantic:** `qdrant-find` with FastEmbed finds notes by meaning.
+- **Keywords:** Qdrant's full-text index on the note text finds exact words,
+  such as versions, error codes and names.
+
+So "Go 1.27 release notes" finds the Go notes even when other docs have far
+more chunks. The full-text index is created on its own the first time.
+
 Agents pass `path` (their working folder) and `scope` (given in the task by
 the bridge) to `memory_search`, `memory_learn` and `memory_ingest`. Plain
 `qdrant-find` still works, and it now accepts a `query_filter`
@@ -126,6 +139,77 @@ rules.
 - It skips `.env`, key and credential files, binaries and build output.
 - It only fetches public http(s) URLs. Loopback and private addresses are
   refused.
+
+### Memory service
+
+The `memory` container in `docker/compose.yml` runs the team memory as its
+own service. It uses the same image, but runs only
+`scripts/memory-service.mjs`. Use it to add data from outside the bots:
+yourself, a script, a cron job or another app. What you add goes into the
+same Qdrant collection and the same note format as everything else. Every
+bot and agent finds it in the `memory_search` it runs at the start of each
+task, and `/memoria buscar` finds it in Telegram. You don't need to restart
+or re-register anything.
+
+- **Address:** `http://127.0.0.1:8765`, published on loopback only.
+  Set `MEMORY_BIND_ADDRESS` and `MEMORY_API_PORT` to change it.
+- **Token:** every route except `/health` needs
+  `Authorization: Bearer $MEMORY_API_TOKEN`. Set the token in `docker/.env`.
+  Without one, the service generates a token into
+  `/data/memory-api-token`, inside the `memory-data` volume.
+- **Secrets:** the container gets only the memory settings, not the LLM or
+  Telegram secrets in `.env`. It mounts `/projects` and `/documents`
+  read-only, so notes get the same workspaces as in the agent container.
+- **Restarts:** `docker compose up -d memory` starts it on its own, and
+  restarting it never touches the agents.
+
+#### Inbox folder
+
+The service watches `MEMORY_INBOX_DIR` on the host. The default is
+`docker/memory-inbox`. Within 20 seconds of a change:
+
+- A new file is stored.
+- An edited file replaces its old chunks.
+- A deleted file is forgotten.
+
+Where a file sits decides where it belongs:
+
+| Where                                                                                           | Belongs to                           |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------ |
+| At the top, or in `_global/`                                                                    | Global: every workspace sees it.     |
+| In a folder named like a repository or folder under `/projects` or `/documents` (`dracma-web/`) | That workspace.                      |
+| In any other folder (`ventas/`)                                                                 | Global, tagged with the folder name. |
+
+The same file types as `memory_ingest` are read: md, txt, csv, json, html,
+code and so on. Secrets (`.env`, keys) and binaries are skipped, so PDFs
+and images are skipped too.
+
+#### API
+
+| Route                | Body or query                                        | Does                                                                                                               |
+| -------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `POST /v1/search`    | `{query, workspace?, path?, scope?, level?, limit?}` | Hybrid search, the same one the agents use. It returns `hits` with their text, source and type.                    |
+| `POST /v1/notes`     | `{text, title?, source?, tags?, workspace?, scope?}` | Stores free text. Sending the same `source` again replaces the note.                                               |
+| `POST /v1/files`     | raw body; `?name=x.md&workspace=app`                 | Saves the file into the inbox and ingests it right away (`ingested: true`). Delete it from the inbox to forget it. |
+| `POST /v1/ingest`    | `{source, workspace?, tags?}`                        | Ingests a public URL, or a file or folder under `/projects` or `/documents`.                                       |
+| `POST /v1/lessons`   | `{lesson, evidence?, workspace?, scope?}`            | Stores a lesson the agents will follow.                                                                            |
+| `GET /v1/sources`    | `?workspace=&type=&limit=`                           | Lists what is stored, one row per file, URL or note, newest first.                                                 |
+| `DELETE /v1/sources` | `?source=`                                           | Forgets a source. For an inbox file, delete the file from the inbox instead.                                       |
+| `GET /v1/status`     | `?workspace=`                                        | Counts the notes per type.                                                                                         |
+| `GET /health`        | none                                                 | Health check. No token needed.                                                                                     |
+
+`workspace` is a repository name (`dracma-web`) or an absolute folder.
+Without one, the data is global.
+
+```bash
+T=$(grep ^MEMORY_API_TOKEN= docker/.env | cut -d= -f2)
+curl -s localhost:8765/v1/notes -H "Authorization: Bearer $T" \
+  -d '{"text":"Releases go out on Fridays after QA signs off.","tags":["ops"]}'
+curl -s "localhost:8765/v1/files?name=precios.csv&workspace=dracma-web" \
+  -H "Authorization: Bearer $T" --data-binary @precios.csv
+curl -s localhost:8765/v1/search -H "Authorization: Bearer $T" \
+  -d '{"query":"when do releases go out?","workspace":"dracma-web"}'
+```
 
 ### Data ingestion
 
@@ -225,7 +309,7 @@ Installed on every start, from `skills/` in this repository:
 | `migration-modernization`   | Framework/language migrations in small tested PRs (`/migrate`)                                                                                     |
 | `session-insights`          | Post-mortem of an agent session; lessons saved to memory (`/insights`)                                                                             |
 | `pencil-design`             | pen.dev (Pencil) designs through the `pencil` MCP: design → code, code → design, design review (`/design`)                                         |
-| `flutter-expert`            | Flutter/Dart apps: architecture, state, tests, performance; checks on the iPhone simulator (`/movil`, [MOBILE.md](MOBILE.md))                        |
+| `flutter-expert`            | Flutter/Dart apps: architecture, state, tests, performance; checks on the iPhone simulator (`/movil`, [MOBILE.md](MOBILE.md))                      |
 | `ios-simulator`             | iPhone/iPad simulators on the Mac through the `simulator` MCP: run, screenshot, logs, taps                                                         |
 | `qdrant-memory`             | How to use the shared memory                                                                                                                       |
 | `code-review`               | From the OpenHands extensions package                                                                                                              |

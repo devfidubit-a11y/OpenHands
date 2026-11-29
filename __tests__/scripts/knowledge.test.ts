@@ -234,18 +234,30 @@ describe("separated memory (topic, workspace, folder)", () => {
 
   it("filters per level", () => {
     const where = { scope: "-100:7", workspace: "/w", folder: "/w/web" };
+    const mine = { key: "metadata.workspace", match: { value: "/w" } };
+    const workspaceOrGlobal = {
+      should: [mine, { is_empty: { key: "metadata.workspace" } }],
+    };
     expect(memoryFilter(where, "tema")).toEqual({
-      must: [{ key: "metadata.workspace", match: { value: "/w" } }],
-      should: [
-        { key: "metadata.scope", match: { value: "-100:7" } },
-        { is_empty: { key: "metadata.scope" } },
+      must: [
+        workspaceOrGlobal,
+        {
+          should: [
+            { key: "metadata.scope", match: { value: "-100:7" } },
+            { is_empty: { key: "metadata.scope" } },
+          ],
+        },
       ],
     });
     expect(memoryFilter(where, "carpeta")).toEqual({
       must: [{ key: "metadata.folder", match: { value: "/w/web" } }],
     });
     expect(memoryFilter(where, "workspace")).toEqual({
-      must: [{ key: "metadata.workspace", match: { value: "/w" } }],
+      must: [workspaceOrGlobal],
+    });
+    // Counting one workspace's own notes leaves global ones out.
+    expect(memoryFilter(where, "workspace", { shared: false })).toEqual({
+      must: [mine],
     });
     expect(memoryFilter(where, "todo")).toBeNull();
   });
@@ -285,7 +297,14 @@ describe("separated memory (topic, workspace, folder)", () => {
       running: true,
       callTool: async (name: string, args: unknown) => {
         calls.push([name, args]);
-        return { content: [{ type: "text", text: "<entry>pnpm</entry>" }] };
+        return {
+          content: [
+            {
+              type: "text",
+              text: '<entry><content>[lesson] Use pnpm</content><metadata>{"source":"l"}</metadata></entry>',
+            },
+          ],
+        };
       },
     };
     const repo = tempDir();
@@ -300,6 +319,7 @@ describe("separated memory (topic, workspace, folder)", () => {
       scope: "-100:7",
     });
     expect(reply.content[0].text).toContain(`Memoria (${repo} · tema -100:7)`);
+    expect(reply.content[0].text).toContain("1. [lesson] Use pnpm");
     expect(calls[0]).toEqual([
       "qdrant-find",
       {

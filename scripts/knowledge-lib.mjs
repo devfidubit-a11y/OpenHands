@@ -229,23 +229,152 @@ export const MEMORY_LEVELS = ["tema", "carpeta", "workspace", "todo"];
  * - carpeta: notes of this exact folder;
  * - workspace: everything of this repository;
  * - todo: no filter.
+ * Global notes (no workspace: stack docs, data added to the memory service
+ * without a project) are shared knowledge, so tema and workspace include
+ * them; `{shared: false}` leaves them out (per-workspace counts).
  * Without a workspace there is nothing to separate by, so it's unfiltered.
  */
-export function memoryFilter(where, level = "tema") {
+export function memoryFilter(where, level = "tema", { shared = true } = {}) {
   const { scope, workspace, folder } = where ?? {};
   if (level === "todo" || !workspace) return null;
   if (level === "carpeta" && folder)
     return { must: [{ key: "metadata.folder", match: { value: folder } }] };
-  const must = [{ key: "metadata.workspace", match: { value: workspace } }];
+  const mine = { key: "metadata.workspace", match: { value: workspace } };
+  const must = [
+    shared
+      ? { should: [mine, { is_empty: { key: "metadata.workspace" } }] }
+      : mine,
+  ];
   if (level === "tema" && scope)
-    return {
-      must,
+    must.push({
       should: [
         { key: "metadata.scope", match: { value: scope } },
         { is_empty: { key: "metadata.scope" } },
       ],
-    };
+    });
   return { must };
+}
+
+// ---------------------------------------------------------------------------
+// Hybrid search: vectors (qdrant-find) + keywords (Qdrant full-text index)
+// ---------------------------------------------------------------------------
+
+const STOPWORDS = new Set(
+  (
+    "a al algo como con cual cuando de del donde el ella en es esta este esto " +
+    "hay la las le lo los mas me mi muy no nos o para pero por que quien se " +
+    "ser si sin sobre su sus te tu un una uno y ya " +
+    "an and are as at be by can do does for from has have how i if in is it " +
+    "its me my not of on or our so that the their them then there these this " +
+    "to was we what when where which who why will with you your"
+  ).split(" "),
+);
+const WORD = /[\p{L}\p{N}]+(?:\.\p{N}+)*/gu;
+
+/** Keywords of a query: lowercase words and versions, no stopwords. */
+export function searchTokens(query, max = 12) {
+  const tokens = [];
+  for (const [token] of String(query ?? "")
+    .toLowerCase()
+    .matchAll(WORD)) {
+    if (STOPWORDS.has(token)) continue;
+    if (token.length < 2 && !/\d/.test(token)) continue;
+    if (!tokens.includes(token)) tokens.push(token);
+    if (tokens.length >= max) break;
+  }
+  return tokens;
+}
+
+/**
+ * The notes in a qdrant-find result: [{document, metadata}]. It returns one
+ * text (a JSON array, or plain lines) with `<entry><content>…</content>
+ * <metadata>{…}</metadata></entry>` items.
+ */
+export function parseFindResult(result) {
+  const hits = [];
+  const entry =
+    /<entry><content>([\s\S]*?)<\/content><metadata>([\s\S]*?)<\/metadata><\/entry>/g;
+  for (const item of result?.content ?? []) {
+    let parts = [String(item?.text ?? "")];
+    try {
+      const parsed = JSON.parse(parts[0]);
+      if (Array.isArray(parsed)) parts = parsed.map(String);
+    } catch {
+      // plain text
+    }
+    for (const part of parts)
+      for (const [, document, meta] of part.matchAll(entry)) {
+        let metadata = {};
+        try {
+          metadata = meta ? JSON.parse(meta) : {};
+        } catch {
+          metadata = {};
+        }
+        hits.push({ document, metadata });
+      }
+  }
+  return hits;
+}
+
+/**
+ * Ranks notes by keyword overlap: each query word found counts by how rare
+ * it is among the candidates (idf), words in the first line (the title)
+ * count half again. Notes without any word are dropped.
+ */
+export function rankByKeywords(tokens, notes) {
+  if (!tokens.length) return [];
+  const words = notes.map(
+    (note) => new Set(String(note.document).toLowerCase().match(WORD) ?? []),
+  );
+  const df = Object.fromEntries(
+    tokens.map((t) => [t, words.filter((set) => set.has(t)).length]),
+  );
+  const n = notes.length;
+  return notes
+    .map((note, index) => {
+      const title = new Set(
+        String(note.document).split("\n", 1)[0].toLowerCase().match(WORD) ?? [],
+      );
+      let score = 0;
+      for (const token of tokens) {
+        if (!words[index].has(token)) continue;
+        const idf = Math.log(1 + n / (df[token] || 1));
+        score += idf * (title.has(token) ? 1.5 : 1);
+      }
+      return { ...note, score };
+    })
+    .filter((note) => note.score > 0)
+    .sort((a, b) => b.score - a.score);
+}
+
+/** Reciprocal-rank fusion of ranked lists of notes (same document = same note). */
+export function fuseRankings(lists, k = 60) {
+  const byKey = new Map();
+  for (const list of lists)
+    list.forEach((note, rank) => {
+      const key = sha(note.document);
+      const entry = byKey.get(key) ?? { ...note, score: 0 };
+      entry.score += 1 / (k + rank + 1);
+      byKey.set(key, entry);
+    });
+  return [...byKey.values()].sort((a, b) => b.score - a.score);
+}
+
+/** Search hits as text for agents and chats: numbered, with their source. */
+export function formatHits(hits, { maxChars = 900 } = {}) {
+  return hits
+    .map((hit, index) => {
+      const meta = hit.metadata ?? {};
+      const body = String(hit.document).trim();
+      const where = [
+        meta.type,
+        meta.workspace ? `workspace ${meta.workspace}` : "global",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return `${index + 1}. ${body.length > maxChars ? `${body.slice(0, maxChars)}…` : body}\n   — ${meta.source ?? "?"} (${where})`;
+    })
+    .join("\n\n");
 }
 
 /**
@@ -377,6 +506,34 @@ export class QdrantRest {
       points: result?.points ?? [],
       next: result?.next_page_offset ?? null,
     };
+  }
+
+  /** Full-text index on the note text, for keyword search (idempotent). */
+  ensureTextIndex() {
+    return this.call("PUT", "/index?wait=true", {
+      field_name: "document",
+      field_schema: { type: "text", tokenizer: "word", lowercase: true },
+    });
+  }
+
+  /** Notes (payload) under `filter` containing any of the keywords. */
+  async searchText(tokens, filter = null, limit = 300) {
+    if (!tokens.length) return [];
+    const should = tokens.map((token) => ({
+      key: "document",
+      match: { text: token },
+    }));
+    const { points } = await this.scroll({
+      filter: {
+        ...(filter ?? {}),
+        must: [...(filter?.must ?? []), { should }],
+      },
+      limit,
+    });
+    return points.map((point) => ({
+      document: point.payload?.document ?? "",
+      metadata: point.payload?.metadata ?? {},
+    }));
   }
 
   /** Merges fields into metadata of the given points. */

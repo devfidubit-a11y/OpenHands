@@ -17,18 +17,15 @@ import { pathToFileURL } from "node:url";
 
 import {
   MEMORY_LEVELS,
-  QdrantRest,
   buildLessonNote,
   findRepoRoot,
+  formatHits,
   graphReport,
-  ingestSource,
-  memoryFilter,
   memoryWhere,
   runGraphify,
   storeNotes,
 } from "./knowledge-lib.mjs";
-import { McpStdioClient } from "./memory-watcher-lib.mjs";
-import { buildMemoryMcpServer } from "./register-memory-mcp.mjs";
+import { createMemory } from "./memory-core.mjs";
 
 export const KNOWLEDGE_TOOLS = [
   {
@@ -83,7 +80,7 @@ export const KNOWLEDGE_TOOLS = [
   {
     name: "memory_search",
     description:
-      "Search the team memory of YOUR topic, workspace and folder (past decisions, lessons, docs, earlier conversations). Use it instead of qdrant-find: it never mixes other projects or chats in. level: tema (default: this chat/topic plus what this workspace shares), carpeta (this folder only), workspace (the whole repository), todo (everything, only when asked).",
+      "Search the team memory of YOUR topic, workspace and folder (past decisions, lessons, docs, earlier conversations). Use it instead of qdrant-find: it never mixes other projects or chats in. Global knowledge (stack docs, data added through the memory service) is included. Hybrid: matches meaning and exact words (versions, error codes, names). level: tema (default: this chat/topic plus what this workspace shares), carpeta (this folder only), workspace (the whole repository), todo (everything, only when asked).",
     inputSchema: {
       type: "object",
       properties: {
@@ -99,6 +96,7 @@ export const KNOWLEDGE_TOOLS = [
             "Your chat/topic memory scope, when the task gave you one",
         },
         level: { type: "string", enum: MEMORY_LEVELS },
+        limit: { type: "number", description: "Max results (default 8)" },
       },
       required: ["query", "path"],
     },
@@ -106,7 +104,7 @@ export const KNOWLEDGE_TOOLS = [
   {
     name: "memory_ingest",
     description:
-      "Ingest data into the shared team memory: a file, a folder (text, docs and code; secrets and build output are skipped) or a public URL. Chunks are searchable with qdrant-find. Re-ingesting a source replaces it.",
+      "Ingest data into the shared team memory: a file, a folder (text, docs and code; secrets and build output are skipped) or a public URL. Chunks are searchable with memory_search. Re-ingesting a source replaces it.",
     inputSchema: {
       type: "object",
       properties: {
@@ -171,28 +169,7 @@ export function createKnowledgeHandlers(
   env = process.env,
   { qdrant = null, rest = null } = {},
 ) {
-  let client = qdrant;
-  const memory = async () => {
-    if (client?.running !== false && client) return client;
-    const server = buildMemoryMcpServer(env);
-    client = new McpStdioClient({ command: server.command, env: server.env });
-    await client.start();
-    return client;
-  };
-  const restClient =
-    rest ??
-    (env.QDRANT_URL
-      ? new QdrantRest({
-          url: env.QDRANT_URL,
-          collection: env.MEMORY_COLLECTION || "agent-memory",
-        })
-      : null);
-  const store = async (information, metadata) =>
-    (await memory()).callTool("qdrant-store", { information, metadata });
-  const roots = (env.KNOWLEDGE_ROOTS || "/projects,/documents,/workspace")
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
+  const memory = createMemory(env, { qdrant, rest });
   const repoOf = (path) => {
     const repo = findRepoRoot(path ?? "");
     if (!repo) throw new Error(`no encuentro un repositorio en ${path}`);
@@ -244,32 +221,17 @@ export function createKnowledgeHandlers(
           : `graphify update falló: ${result.output.slice(-800)}`,
       );
     },
-    async memory_search({ query, path, scope = null, level = "tema" }) {
-      if (!String(query ?? "").trim()) throw new Error("query is empty");
-      if (!MEMORY_LEVELS.includes(level))
-        throw new Error(`level must be one of ${MEMORY_LEVELS.join(", ")}`);
-      const where = memoryWhere({ scope, folder: path });
-      const filter = memoryFilter(where, level);
-      const result = await (
-        await memory()
-      ).callTool("qdrant-find", {
-        query: String(query),
-        ...(filter ? { query_filter: filter } : {}),
+    async memory_search({ query, path, scope = null, level = "tema", limit }) {
+      const found = await memory.search({
+        query,
+        level,
+        limit,
+        where: memoryWhere({ scope, folder: path }),
       });
-      const found = (result?.content ?? [])
-        .map((item) => item.text)
-        .join("\n")
-        .trim();
-      const place =
-        level === "todo" || !where.workspace
-          ? "toda la memoria"
-          : level === "carpeta"
-            ? where.folder
-            : `${where.workspace}${level === "tema" && where.scope ? ` · tema ${where.scope}` : ""}`;
       return text(
-        found && !/^No information found/i.test(found)
-          ? `Memoria (${place}):\n${found}`
-          : `Nada en la memoria de ${place}.`,
+        found.hits.length
+          ? `Memoria (${found.place}):\n\n${formatHits(found.hits)}`
+          : `Nada en la memoria de ${found.place}.`,
       );
     },
     async memory_ingest({
@@ -281,17 +243,15 @@ export function createKnowledgeHandlers(
     }) {
       if (!env.QDRANT_URL)
         throw new Error("la memoria (QDRANT_URL) no está configurada");
-      const result = await ingestSource(source, {
-        store,
-        rest: restClient,
+      const result = await memory.ingest({
+        source,
         project,
         tags,
+        path,
         scope,
-        folder: path,
-        allowedRoots: /^https?:/i.test(source) ? [] : roots,
       });
       return text(
-        `Ingerido: ${result.sources} fuente(s), ${result.chunks} fragmento(s)${result.skipped.length ? `; omitidos ${result.skipped.length} (binarios, secretos o vacíos)` : ""}. Búscalo con qdrant-find.`,
+        `Ingerido: ${result.sources} fuente(s), ${result.chunks} fragmento(s)${result.skipped.length ? `; omitidos ${result.skipped.length} (binarios, secretos o vacíos)` : ""}. Búscalo con memory_search.`,
       );
     },
     async memory_learn({
@@ -309,24 +269,17 @@ export function createKnowledgeHandlers(
         origin: "agent",
         where: memoryWhere({ scope, folder: path }),
       });
-      await storeNotes([note], { store, rest: restClient });
+      await storeNotes([note], { store: memory.store, rest: memory.rest });
       return text(
         "Lección guardada en la memoria de este workspace (y tema, si lo diste).",
       );
     },
     async memory_status({ path = null } = {}) {
-      if (!restClient)
+      if (!memory.rest)
         return text("La memoria (QDRANT_URL) no está configurada.");
-      const filter = path
-        ? memoryFilter(memoryWhere({ folder: path }), "workspace")
-        : null;
-      const counts = await restClient.countByType(
-        ["conversation-summary", "document", "web", "lesson", "project-doc"],
-        filter,
-      );
-      const total = await restClient.count(filter);
+      const { workspace, total, counts } = await memory.status({ path });
       return text(
-        `Memoria${filter ? ` de ${filter.must[0].match.value}` : ""}: ${total} notas. ${Object.entries(
+        `Memoria${workspace ? ` de ${workspace}` : ""}: ${total} notas. ${Object.entries(
           counts,
         )
           .map(([key, value]) => `${key}: ${value}`)

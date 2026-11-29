@@ -51,15 +51,15 @@ import {
   findRepoRoot,
   ingestSource,
   ingestible,
+  formatHits,
   memoryFilter,
   memoryWhere,
   readSourceFile,
   runGraphify,
   storeNotes,
 } from "./knowledge-lib.mjs";
-import { McpStdioClient } from "./memory-watcher-lib.mjs";
+import { NOTE_TYPES, createMemory } from "./memory-core.mjs";
 import { formatVersionsMessage } from "./stack-docs-lib.mjs";
-import { buildMemoryMcpServer } from "./register-memory-mcp.mjs";
 
 import {
   AgentServerClient,
@@ -2732,13 +2732,16 @@ const qdrantRest = process.env.QDRANT_URL
   : null;
 let memoryMcp = null;
 
+// Same memory object as the agents' `knowledge` MCP and the memory service.
+const memoryCore = createMemory(process.env, {
+  rest: qdrantRest,
+  log: (line) => console.log(line),
+});
+
 async function memoryTools() {
   if (!process.env.QDRANT_URL)
     throw new Error("la memoria (QDRANT_URL) no está configurada");
-  if (memoryMcp?.running) return memoryMcp;
-  const server = buildMemoryMcpServer(process.env);
-  memoryMcp = new McpStdioClient({ command: server.command, env: server.env });
-  await memoryMcp.start();
+  memoryMcp = await memoryCore.tools();
   return memoryMcp;
 }
 
@@ -2890,20 +2893,10 @@ async function memoryCommand(chatId, args) {
         "Uso: /memoria buscar [tema|carpeta|workspace|todo] <qué> — por defecto solo este tema y su workspace.",
       );
     try {
-      const filter = memoryFilter(where, level);
-      const result = await (
-        await memoryTools()
-      ).callTool("qdrant-find", {
-        query,
-        ...(filter ? { query_filter: filter } : {}),
-      });
-      const found = (result?.content ?? [])
-        .map((item) => item.text)
-        .join("\n")
-        .trim();
+      const found = await memoryCore.search({ query, level, where, limit: 6 });
       return say(
         chatId,
-        `🔎 Memoria (${level}${where.workspace && level !== "todo" ? ` · ${level === "carpeta" ? where.folder : where.workspace}` : ""}) — "${query}":\n\n${(found && !/^No information found/i.test(found) ? found : "Nada encontrado.").slice(0, 3500)}`,
+        `🔎 Memoria (${level} · ${found.place}) — "${query}":\n\n${(found.hits.length ? formatHits(found.hits, { maxChars: 500 }) : "Nada encontrado.").slice(0, 3500)}`,
       );
     } catch (error) {
       memoryMcp = null;
@@ -2926,10 +2919,7 @@ async function memoryCommand(chatId, args) {
   }
   try {
     const filter = memoryFilter(where, "tema");
-    const counts = await qdrantRest.countByType(
-      ["conversation-summary", "project-doc", "document", "web", "lesson"],
-      filter,
-    );
+    const counts = await qdrantRest.countByType(NOTE_TYPES, filter);
     const mine = await qdrantRest.count(filter);
     const total = await qdrantRest.count();
     const labels = {
@@ -2937,7 +2927,9 @@ async function memoryCommand(chatId, args) {
       "project-doc": "docs de proyectos",
       document: "documentos",
       web: "páginas web",
+      note: "notas añadidas",
       lesson: "lecciones",
+      "stack-docs": "docs de stacks (globales)",
     };
     return say(
       chatId,

@@ -56,3 +56,6 @@ build-fresh/
 /deploy-bundle*/
 /docker/projects/
 /docker/documents/
+
+# Memory service inbox (MEMORY_INBOX_DIR default)
+docker/memory-inbox/

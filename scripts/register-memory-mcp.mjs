@@ -39,7 +39,7 @@ export function buildKnowledgeMcpServer(env) {
   };
 }
 
-export function buildMemoryMcpServer(env) {
+export function buildMemoryMcpServer(env, { searchLimit = null } = {}) {
   const serverEnv = {
     QDRANT_URL: env.QDRANT_URL,
     COLLECTION_NAME: env.MEMORY_COLLECTION || "agent-memory",
@@ -50,6 +50,8 @@ export function buildMemoryMcpServer(env) {
     // workspace and folder apart with it (docs/MEMORY.md).
     QDRANT_ALLOW_ARBITRARY_FILTER: "true",
   };
+  // Internal clients (memory core) fetch more candidates and re-rank them.
+  if (searchLimit) serverEnv.QDRANT_SEARCH_LIMIT = String(searchLimit);
   if (env.FASTEMBED_CACHE_PATH) {
     serverEnv.FASTEMBED_CACHE_PATH = env.FASTEMBED_CACHE_PATH;
   }
