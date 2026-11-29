@@ -226,7 +226,7 @@ COPY scripts/memory-core.mjs /opt/agent-canvas/memory-core.mjs
 COPY scripts/memory-service.mjs /opt/agent-canvas/memory-service.mjs
 # The memory service's volume (/data): owned by the runtime user, so a new
 # named volume is initialised writable.
-RUN mkdir -p /data && chown 10001:10001 /data
+RUN install -d -o 10001 -g 10001 /data
 # safe-branch: backed-up feature branches and a pre-commit risk check that
 # agents run before pushing (change-safety-guard skill).
 COPY scripts/safe-branch.mjs /opt/agent-canvas/safe-branch.mjs
