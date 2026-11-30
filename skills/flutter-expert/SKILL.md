@@ -70,10 +70,14 @@ has no Flutter SDK), with `project` set to the app folder:
    tests with `pumpWidget`, fakes/mocks of repositories, goldens if the
    project uses them).
 3. Integration (when there is `integration_test/` or the change is a flow):
-   `["test", "integration_test", "-d", "<udid from sim_list>"]`.
+   `["test", "integration_test", "-d", "<udid from sim_list>"]` (or the
+   emulator serial from `emu_list` for Android).
 4. Run it: `flutter_run_ios` (builds, installs, launches), then
    `sim_screenshot` and compare with the design or the request; `sim_logs`
    with process `Runner` for runtime errors. Follow the ios-simulator skill.
+5. Android (when the change touches Android, platform channels, permissions
+   or anything that differs by platform): `flutter_run_android`, then
+   `emu_screenshot` and `emu_logs`. Follow the android-emulator skill.
 
 Report what you ran and the result. If a step could not run (no simulator,
 build signing, missing pods), say so plainly; never claim it passed.

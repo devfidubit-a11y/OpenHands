@@ -1,13 +1,15 @@
-# Flutter agents and the iPhone simulator
+# Flutter agents, the iPhone simulator and the Android emulator
 
 The agents run in a Linux container, where there is no Xcode, iOS Simulator
-or Flutter SDK. To work on mobile apps they use the `simulator` MCP. It runs
-on the Mac, next to Xcode and Flutter, and drives the real simulators.
+Android SDK or Flutter SDK. To work on mobile apps they use the `simulator`
+MCP. It runs on the Mac, next to Xcode, the Android SDK and Flutter, and
+drives the real iPhone simulators and Android emulators.
 
 ```
 agent (container) ──MCP──▶ http://host.docker.internal:8932/mcp
                            scripts/pen-mcp-gateway.mjs   (stdio → HTTP, token)
                            └─ scripts/sim-mcp.mjs        (xcrun simctl, flutter, AXe)
+                              └─ scripts/android-emu.mjs (emulator, adb)
 ```
 
 ## What the agents get
@@ -25,6 +27,24 @@ agent (container) ──MCP──▶ http://host.docker.internal:8932/mcp
 | `sim_logs` | Recent logs; use process `Runner` for a Flutter app |
 | `sim_ui` | `describe` (accessibility tree), `tap`, `swipe`, `type`. Needs [AXe](https://github.com/cameroncooke/AXe) on the Mac. |
 
+Android, through the same MCP:
+
+| Tool | What it does |
+| --- | --- |
+| `emu_list` | AVDs and which are running (adb serial) |
+| `emu_boot` / `emu_shutdown` | Start an AVD and wait for Android to boot (about 30 s), or stop it |
+| `flutter_run_android` | `flutter build apk --debug` (with optional `target`, `flavor`, `dart_defines`), then install and launch the app; boots the first AVD if none is running |
+| `emu_screenshot` | PNG of the screen |
+| `emu_install` / `emu_launch` / `emu_terminate` | Any `.apk`, by path or package name |
+| `emu_open_url` | Deep links and URLs |
+| `emu_appearance` | Light or dark mode |
+| `emu_logs` | Recent logcat lines, optionally one app's only |
+| `emu_ui` | `describe` (visible elements with a tap center in pixels), `tap`, `swipe`, `type` (ASCII), `key` (back, home, enter…) |
+
+Emulators run headless by default (`-no-window`): the agents see them through
+screenshots, and it needs no GPU or Qt. Set `EMU_WINDOW=1` in `docker/.env`
+and reinstall the gateway to open the emulator window instead.
+
 Paths can be the container's `/projects/...` or `/documents/...`. The MCP
 maps them to the host folders from `PROJECTS_DIR` and `DOCUMENTS_DIR`, and
 refuses any path outside them.
@@ -36,12 +56,13 @@ refuses any path outside them.
   exist; edits you make in the UI are kept.
   - `flutter`: a senior Flutter/Dart engineer. It follows the app's
     architecture and writes tests. It checks every change with
-    `flutter analyze`, the tests, `flutter_run_ios` and a screenshot.
+    `flutter analyze`, the tests, `flutter_run_ios` and a screenshot, and on
+    Android (`flutter_run_android`) when the change touches it.
   - `mobile-qa`: a mobile QA tester. It reproduces bugs and verifies fixes
-    on the simulators: happy path, errors, dark mode, large text and deep
-    links.
-- **Skills** for every agent, Claude Code included: `flutter-expert` and
-  `ios-simulator`.
+    on the iPhone simulators and Android emulators: happy path, errors,
+    dark mode, large text and deep links.
+- **Skills** for every agent, Claude Code included: `flutter-expert`,
+  `ios-simulator` and `android-emulator`.
 - **Telegram**:
   - `/movil <task>`, for example "/movil arregla el overflow del login y
     compruébalo en el iPhone 17".
@@ -50,7 +71,12 @@ refuses any path outside them.
 ## Setup (once, on the Mac)
 
 1. Requirements: Xcode with the iOS simulators, and Flutter in your `PATH`.
-   AXe is optional; it enables taps:
+   For Android: an Android SDK with `platform-tools`, `emulator`,
+   `build-tools` and at least one AVD, plus a JDK 17+. The installer finds
+   them in `ANDROID_HOME` / `JAVA_HOME` (in `docker/.env` or your shell),
+   then in `flutter config` (`--android-sdk`, `--jdk-dir`), then in
+   `~/Library/Android/sdk` and `/usr/libexec/java_home`. Check with
+   `flutter doctor`. AXe is optional; it enables taps on iOS:
 
    ```bash
    brew install cameroncooke/axe/axe
@@ -65,7 +91,8 @@ refuses any path outside them.
 
 3. Install the gateway as a LaunchAgent. It starts at login and restarts on
    failure; its log is `~/Library/Logs/sim-mcp-gateway.log`. Run the
-   installer again after installing AXe or moving Flutter.
+   installer again after installing AXe or moving Flutter, the Android SDK
+   or the JDK. It prints the SDK and JDK it found.
 
    ```bash
    scripts/install-sim-mcp-gateway.sh
@@ -86,5 +113,8 @@ refuses any path outside them.
 - Flutter only runs inside the shared folders, and only the allowed
   subcommands are accepted. Arguments are passed straight to the program,
   never to a shell.
-- Agents are told not to erase or reset simulators and not to change Xcode,
-  certificates or signing.
+- Agents are told not to erase or reset simulators, not to wipe emulators
+  or delete AVDs, and not to change Xcode, the Android SDK, certificates or
+  signing.
+- Android input goes through `adb shell`: package names, URLs, keys and
+  text are validated or escaped before they reach the device shell.

@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Install the iOS Simulator + Flutter MCP gateway as a macOS LaunchAgent, so
-# agents in Docker can boot iPhone simulators, build and launch Flutter apps
-# and take screenshots on this Mac (docs/MOBILE.md).
+# Install the iOS Simulator + Android emulator + Flutter MCP gateway as a
+# macOS LaunchAgent, so agents in Docker can boot iPhone simulators and
+# Android emulators, build and launch Flutter apps and take screenshots on
+# this Mac (docs/MOBILE.md).
 #
 #   scripts/install-sim-mcp-gateway.sh            # install or update, start
 #   scripts/install-sim-mcp-gateway.sh uninstall  # stop and remove
 #
-# Reads SIM_MCP_TOKEN (and SIM_MCP_PORT, PROJECTS_DIR, DOCUMENTS_DIR) from
-# docker/.env. Runs scripts/sim-mcp.mjs behind the same stdio → HTTP gateway
+# Reads SIM_MCP_TOKEN (and SIM_MCP_PORT, PROJECTS_DIR, DOCUMENTS_DIR,
+# ANDROID_HOME, JAVA_HOME, EMU_WINDOW) from docker/.env. Without ANDROID_HOME
+# or JAVA_HOME it uses the environment, then `flutter config` (android-sdk,
+# jdk-dir), then ~/Library/Android/sdk and /usr/libexec/java_home. Runs scripts/sim-mcp.mjs behind the same stdio → HTTP gateway
 # as pen.dev, copied out of the repo. Listens on 127.0.0.1 only.
 set -euo pipefail
 
@@ -40,6 +43,23 @@ PORT="$(env_value SIM_MCP_PORT)"
 PORT="${PORT:-8932}"
 [ -n "$TOKEN" ] || { echo "Set SIM_MCP_TOKEN in $ENV_FILE first." >&2; exit 1; }
 
+# Android SDK and JDK, so the emulator tools and Gradle work from launchd.
+flutter_config() {
+  [ -n "$FLUTTER" ] || return 0
+  "$FLUTTER" config --list 2>/dev/null | sed -n "s/^ *$1: *//p" | grep -v "(Not set)" | head -1 || true
+}
+ANDROID_SDK="$(env_value ANDROID_HOME)"
+ANDROID_SDK="${ANDROID_SDK:-${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}}"
+[ -n "$ANDROID_SDK" ] || ANDROID_SDK="$(flutter_config android-sdk)"
+[ -n "$ANDROID_SDK" ] || { [ -d "$HOME/Library/Android/sdk" ] && ANDROID_SDK="$HOME/Library/Android/sdk"; }
+[ -n "$ANDROID_SDK" ] && [ ! -x "$ANDROID_SDK/platform-tools/adb" ] && ANDROID_SDK=""
+JDK="$(env_value JAVA_HOME)"
+JDK="${JDK:-${JAVA_HOME:-}}"
+[ -n "$JDK" ] || JDK="$(flutter_config jdk-dir)"
+[ -n "$JDK" ] || JDK="$(/usr/libexec/java_home 2>/dev/null || true)"
+[ -n "$JDK" ] && [ ! -x "$JDK/bin/java" ] && JDK=""
+EMU_WINDOW="$(env_value EMU_WINDOW)"
+
 # Container folder → host folder, the same mounts as docker/compose.yml.
 host_dir() {
   local value="$1" fallback="$2"
@@ -61,6 +81,15 @@ TOOL_PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin"
 mkdir -p "$APP_DIR" "$(dirname "$PLIST")" "$LOG_DIR"
 cp "$REPO/scripts/pen-mcp-gateway.mjs" "$APP_DIR/mcp-gateway.mjs"
 cp "$REPO/scripts/sim-mcp.mjs" "$APP_DIR/sim-mcp.mjs"
+cp "$REPO/scripts/android-emu.mjs" "$APP_DIR/android-emu.mjs"
+
+ANDROID_ENV=""
+[ -n "$ANDROID_SDK" ] && ANDROID_ENV="$ANDROID_ENV    <key>ANDROID_HOME</key><string>$ANDROID_SDK</string>
+"
+[ -n "$JDK" ] && ANDROID_ENV="$ANDROID_ENV    <key>JAVA_HOME</key><string>$JDK</string>
+"
+[ -n "$EMU_WINDOW" ] && ANDROID_ENV="$ANDROID_ENV    <key>EMU_WINDOW</key><string>$EMU_WINDOW</string>
+"
 
 umask 077
 cat > "$PLIST" <<PLIST
@@ -85,9 +114,11 @@ cat > "$PLIST" <<PLIST
     <key>SIM_MCP_PATH_MAP</key><string>$PATH_MAP</string>
     <key>PATH</key><string>$TOOL_PATH</string>
     <key>HOME</key><string>$HOME</string>
-  </dict>
+$ANDROID_ENV  </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
+  <!-- Emulators started by emu_boot keep running when the gateway restarts. -->
+  <key>AbandonProcessGroup</key><true/>
   <key>StandardOutPath</key><string>$LOG_DIR/sim-mcp-gateway.log</string>
   <key>StandardErrorPath</key><string>$LOG_DIR/sim-mcp-gateway.log</string>
 </dict>
@@ -113,6 +144,8 @@ if [ -n "$ok" ]; then
   echo "Shared folders: $PATH_MAP"
   [ -n "$FLUTTER" ] || echo "Note: flutter not found in PATH; flutter_run_ios and flutter_cmd won't work." >&2
   [ -n "$AXE" ] || echo "Note: AXe not found; sim_ui (tap/swipe/type) needs: brew install cameroncooke/axe/axe" >&2
+  if [ -n "$ANDROID_SDK" ]; then echo "Android SDK: $ANDROID_SDK"; else echo "Note: Android SDK not found; set ANDROID_HOME in $ENV_FILE for the emu_* tools." >&2; fi
+  if [ -n "$JDK" ]; then echo "JDK: $JDK"; else echo "Note: no JDK found; set JAVA_HOME in $ENV_FILE for flutter_run_android." >&2; fi
 else
   echo "Installed, but the health check failed; see $LOG_DIR/sim-mcp-gateway.log" >&2
   exit 1

@@ -486,8 +486,8 @@ export function buildMemberPrompt({ name, lead, goal, subtask }) {
     "senior-backend, component-design-patterns, pencil-design (pen.dev designs",
     "through the pencil MCP), ux-ui-storytelling, ui-design,",
     "ux-design, qa-testing, cloudflare-wrangler, docker-containers, senior-devops,",
-    "senior-architect, flutter-expert and ios-simulator for mobile work on the",
-    "iPhone simulator), and add or update tests for what you change. Check",
+    "senior-architect, flutter-expert, ios-simulator and android-emulator for",
+    "mobile work on the simulators), and add or update tests for what you change. Check",
     "library APIs for the project's version with the context7 MCP.",
     "",
     "Follow the change-safety-guard skill: never delete, overwrite or touch",
@@ -1034,7 +1034,7 @@ export function buildSkillRequest(command, rawArgs = "") {
             "Uso: /movil <tarea de la app Flutter> (ej.: /movil arregla el overflow del login y compruébalo en el iPhone 17)",
         };
       return {
-        request: `Mobile work on a Flutter app: give it to an agent that uses the flutter-expert and ios-simulator skills (the OpenHands profile "flutter" when creating one), with the simulator MCP on the Mac host and context7 for the docs of the project's versions. Task: ${args}. Work on a feature branch, run flutter analyze and the tests through flutter_cmd, run the app with flutter_run_ios on an iPhone simulator, check it with sim_screenshot (light and dark), and report what you ran and saw.`,
+        request: `Mobile work on a Flutter app: give it to an agent that uses the flutter-expert, ios-simulator and android-emulator skills (the OpenHands profile "flutter" when creating one), with the simulator MCP on the Mac host and context7 for the docs of the project's versions. Task: ${args}. Work on a feature branch, run flutter analyze and the tests through flutter_cmd, run the app with flutter_run_ios on an iPhone simulator, check it with sim_screenshot (light and dark), also on Android with flutter_run_android and emu_screenshot when the change touches Android, and report what you ran and saw.`,
       };
     default:
       return null;
@@ -1499,6 +1499,7 @@ export const COUNCIL_EXPERTS = {
     skills: [
       "flutter-expert",
       "ios-simulator (simulator MCP: run the app and take screenshots)",
+      "android-emulator (the same MCP on Android: flutter_run_android, emu_screenshot)",
     ],
   },
   growth: {

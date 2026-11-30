@@ -39,7 +39,7 @@ export function buildSimMcpServer(env) {
     // Flutter builds for the simulator can take many minutes.
     timeout: Number(env.SIM_MCP_TIMEOUT_MS || 1_800_000),
     description:
-      "iOS Simulator + Flutter on the Mac host: list/boot simulators, flutter_run_ios, screenshots, logs, UI taps",
+      "iOS Simulator + Android emulator + Flutter on the Mac host: list/boot simulators and emulators, flutter_run_ios, flutter_run_android, screenshots, logs, UI taps",
   };
   if (env.SIM_MCP_TOKEN)
     entry.auth = { strategy: "bearer", value: env.SIM_MCP_TOKEN };

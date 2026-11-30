@@ -1,5 +1,5 @@
 // @ts-nocheck -- tests a plain-JS script: allowJs infers `= null` defaults as type null.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   STACK_KEYS,
@@ -17,7 +17,10 @@ import {
 } from "../../scripts/register-dev-mcps.mjs";
 import {
   EXPERT_PROFILES,
+  PREVIOUS_SUFFIXES,
   buildExpertProfile,
+  registerAgentProfiles,
+  suffixHash,
   // @ts-expect-error -- plain ESM script without type declarations
 } from "../../scripts/register-agent-profiles.mjs";
 
@@ -238,5 +241,50 @@ describe("dev MCPs and expert profiles", () => {
     expect(buildExpertProfile("mobile-qa").system_message_suffix).toContain(
       "sim_ui",
     );
+    expect(profile.system_message_suffix).toContain("flutter_run_android");
+    expect(buildExpertProfile("mobile-qa").system_message_suffix).toContain(
+      "emu_ui",
+    );
+  });
+
+  it("updates stored profiles only while they are an earlier default", async () => {
+    const posted: string[] = [];
+    const stored = {
+      flutter: { name: "flutter", system_message_suffix: "old default" },
+      "mobile-qa": { name: "mobile-qa", system_message_suffix: "my edits" },
+    };
+    PREVIOUS_SUFFIXES.flutter.push(suffixHash("old default"));
+    const fetchImpl = async (url: string, init: { method?: string } = {}) => {
+      const path = new URL(url).pathname;
+      const json = (body: unknown) => ({
+        ok: true,
+        status: 200,
+        json: async () => body,
+      });
+      if (path === "/api/agent-profiles")
+        return json({
+          profiles: [{ name: "flutter" }, { name: "mobile-qa" }],
+        });
+      if (path === "/health" || path === "/api/health") return json({});
+      const name = decodeURIComponent(path.split("/").pop());
+      if (init.method === "POST") {
+        posted.push(name);
+        return json({});
+      }
+      return json({ profile: stored[name] });
+    };
+    vi.stubGlobal("fetch", fetchImpl); // waitForServer uses the global fetch
+    try {
+      const results = await registerAgentProfiles(
+        { OH_AGENT_SERVER_URL: "http://as" },
+        () => null,
+        fetchImpl,
+      );
+      expect(results).toEqual({ flutter: "updated", "mobile-qa": "exists" });
+      expect(posted).toEqual(["flutter"]);
+    } finally {
+      vi.unstubAllGlobals();
+      PREVIOUS_SUFFIXES.flutter.pop();
+    }
   });
 });

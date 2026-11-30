@@ -11,7 +11,9 @@
  *
  * Tools: sim_list, sim_boot, sim_shutdown, sim_screenshot, sim_open_url,
  * sim_install, sim_launch, sim_terminate, sim_appearance, sim_logs, sim_ui
- * (tap/swipe/type/describe, needs AXe), flutter_run_ios, flutter_cmd.
+ * (tap/swipe/type/describe, needs AXe), flutter_run_ios, flutter_cmd, and
+ * the Android emulator tools from scripts/android-emu.mjs (emu_*,
+ * flutter_run_android; env ANDROID_HOME, JAVA_HOME, EMU_WINDOW).
  *
  * Env: SIM_MCP_PATH_MAP ("/projects=/Users/me/projects", comma-separated;
  * container paths agents pass are translated, and Flutter only runs inside
@@ -30,6 +32,8 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+
+import { ANDROID_TOOLS, createAndroidHandlers } from "./android-emu.mjs";
 
 const MINUTE = 60_000;
 
@@ -137,7 +141,7 @@ export function flutterArgs(args) {
   if (list.length === 0) throw new Error("faltan los argumentos de flutter");
   if (!FLUTTER_SUBCOMMANDS.has(list[0]))
     throw new Error(
-      `flutter ${list[0]} no está permitido; usa ${[...FLUTTER_SUBCOMMANDS].join(", ")} (para abrir la app usa flutter_run_ios)`,
+      `flutter ${list[0]} no está permitido; usa ${[...FLUTTER_SUBCOMMANDS].join(", ")} (para abrir la app usa flutter_run_ios o flutter_run_android)`,
     );
   return list;
 }
@@ -283,18 +287,25 @@ export const SIM_TOOLS = [
       required: ["args"],
     },
   },
+  ...ANDROID_TOOLS,
 ];
 
 function defaultRun(
   cmd,
   args,
-  { cwd, timeout = 2 * MINUTE, encoding = "utf8" } = {},
+  { cwd, timeout = 2 * MINUTE, encoding = "utf8", env = null } = {},
 ) {
   return new Promise((resolveRun, reject) => {
     execFile(
       cmd,
       args,
-      { cwd, timeout, encoding, maxBuffer: 64 * 1024 * 1024 },
+      {
+        cwd,
+        timeout,
+        encoding,
+        maxBuffer: 64 * 1024 * 1024,
+        ...(env ? { env: { ...process.env, ...env } } : {}),
+      },
       (error, stdout, stderr) => {
         if (error) {
           const detail = String(stderr || stdout || error.message).trim();
@@ -315,6 +326,7 @@ const tail = (value, max = 6000) => {
 export function createSimHandlers({
   env = process.env,
   run = defaultRun,
+  spawn = undefined,
 } = {}) {
   const map = parsePathMap(env.SIM_MCP_PATH_MAP);
   const flutter = env.FLUTTER_BIN || "flutter";
@@ -346,6 +358,13 @@ export function createSimHandlers({
   }
 
   return {
+    ...createAndroidHandlers({
+      env,
+      run,
+      ...(spawn ? { spawn } : {}),
+      flutter,
+      hostPath: (path) => hostPath(path, map),
+    }),
     async sim_list() {
       const list = await devices();
       return text(
