@@ -82,6 +82,23 @@ has no Flutter SDK), with `project` set to the app folder:
 Report what you ran and the result. If a step could not run (no simulator,
 build signing, missing pods), say so plainly; never claim it passed.
 
+### Diagnose defects and verify pixels
+
+- Reproduce the issue on the project's pinned toolchain. Record the platform,
+  entrypoint, flavor and route. Trace the first relevant error from the analyzer,
+  native logs or browser console to the application frame and verify the cause
+  with a focused test. Use the [Flutter Inspector](https://docs.flutter.dev/tools/devtools/inspector)
+  to inspect widget constraints and sizes when available.
+- Use `sim_screenshot` or `emu_screenshot` with `save: true` for native-resolution
+  evidence. Save web PNGs under a shared workspace. For design fidelity, use an
+  approved PNG export from Pencil or a matching golden. Align the crop, viewport,
+  pixel ratio, renderer, theme, locale, text scale, data and animation state.
+- Run `pixel_compare` with the baseline as `reference` and the captured PNG as
+  `actual`. Compare before and after against the same reference. Use the diff
+  image and changed bounds to locate layout, typography or image issues. Record
+  any tolerance explicitly. Use [golden tests](https://api.flutter.dev/flutter/flutter_test/matchesGoldenFile.html)
+  at a fixed widget size and with pinned fonts when the project supports them.
+
 ## 6. Upgrades
 
 Upgrading Flutter or packages is its own change on its own branch: read the

@@ -20,7 +20,7 @@ agent (container) ──MCP──▶ http://host.docker.internal:8932/mcp
 | `sim_boot` / `sim_shutdown` | Turn a simulator on (and open Simulator.app) or off |
 | `flutter_run_ios` | `flutter build ios --simulator --debug` (with optional `target`, `flavor`, `dart_defines`), then install and launch the app |
 | `flutter_cmd` | `pub`, `analyze`, `test` (with `integration_test -d <udid>` on the simulator), `build`, `clean`, `gen-l10n`, `doctor`, `devices`, `format`. `run` and `attach` are blocked because they are interactive. |
-| `sim_screenshot` | PNG of the screen, so the agent can see its change |
+| `sim_screenshot` | PNG preview of the screen. Pass `save: true` to retain the original on the Mac. |
 | `sim_install` / `sim_launch` / `sim_terminate` | Any `.app` bundle, by path or bundle id |
 | `sim_open_url` | Deep links and URLs |
 | `sim_appearance` | Light or dark mode |
@@ -34,7 +34,7 @@ Android, through the same MCP:
 | `emu_list` | AVDs and which are running (adb serial) |
 | `emu_boot` / `emu_shutdown` | Start an AVD and wait for Android to boot (about 30 s), or stop it |
 | `flutter_run_android` | Build, install and launch the app. Use `device` with an AVD name or adb serial, or pass the AVD name in `avd` with `device` omitted. With neither, use the first running emulator or boot the first AVD. Optional build arguments are `target`, `flavor` and `dart_defines`. |
-| `emu_screenshot` | PNG of the screen |
+| `emu_screenshot` | PNG preview of the screen. Pass `save: true` to retain the original on the Mac. |
 | `emu_install` / `emu_launch` / `emu_terminate` | Any `.apk`, by path or package name |
 | `emu_open_url` | Deep links and URLs |
 | `emu_appearance` | Light or dark mode |
@@ -54,6 +54,29 @@ drive mounted in Canvas:
 ```dotenv
 SIM_MCP_EXTRA_PATH_MAP=/Volumes/KINGSTON/Mandalaapp=/Volumes/KINGSTON/Mandalaapp
 ```
+
+### Saved screenshots and pixel comparisons
+
+1. Capture the screen with `sim_screenshot` or `emu_screenshot` and
+   `{"save": true}`. The reply includes a preview and the path of the
+   original PNG at device resolution. Each capture has its own directory
+   in `/projects/.openhands-captures/` and a JSON file with its device,
+   dimensions and timestamp. On the Mac these files are under
+   `.openhands-captures` inside the folder configured by `PROJECTS_DIR`.
+2. Put the approved design PNG, a previous capture, or a browser PNG in a
+   shared folder. Align its size, crop, and system bars to the target and
+   compare the same state, scale, fonts and appearance.
+3. Call `pixel_compare` with the PNG paths in `reference` and `actual`.
+   The result contains the count and percentage of changed pixels, their
+   bounding rectangle from the top left, and paths to the heatmap and
+   its JSON report. Inputs with different dimensions return an error.
+   `threshold` defaults to zero and permits a per-channel delta from 0 to
+   255 after conversion to premultiplied sRGB with alpha. The heatmap
+   marks changed pixels in pink.
+
+Captures stay in the local shared folder until removed. The Mac gateway
+compiles the comparator from source during installation using Xcode's Swift
+compiler. Reinstall the gateway to add the tool to an existing setup.
 
 ### Flutter Web in the Mac browser
 
@@ -75,6 +98,9 @@ The override publishes the memory API on host port 8766 by default. Set
     architecture and writes tests. It checks every change with
     `flutter analyze`, the tests, `flutter_run_ios` and a screenshot, and on
     Android (`flutter_run_android`) when the change touches it.
+  - `flutter-diagnostics`: reproduces build and runtime errors, traces their
+    source, and verifies visual fixes with saved originals, pixel diffs and
+    focused Flutter tests.
   - `mobile-qa`: a mobile QA tester. It reproduces bugs and verifies fixes
     on the iPhone simulators and Android emulators: happy path, errors,
     dark mode, large text and deep links.

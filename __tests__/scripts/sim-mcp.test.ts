@@ -1,5 +1,13 @@
 // @ts-nocheck -- tests a plain-JS script: allowJs infers `= null` defaults as type null.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -28,6 +36,11 @@ const SIMCTL_JSON = JSON.stringify({
     ],
   },
 });
+
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMQEZH7DwABzAFGTF68UQAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 describe("sim-mcp helpers", () => {
   it("maps container paths to host paths and refuses others", () => {
@@ -75,7 +88,7 @@ describe("sim-mcp handlers", () => {
       if (cmd.endsWith("PlistBuddy"))
         return { stdout: "com.example.app\n", stderr: "" };
       if (args[1] === "io") {
-        writeFileSync(args[args.length - 1], Buffer.from("png"));
+        writeFileSync(args[args.length - 1], PNG);
         return { stdout: "", stderr: "" };
       }
       return { stdout: "ok", stderr: "" };
@@ -126,8 +139,141 @@ describe("sim-mcp handlers", () => {
       type: "image",
       mimeType: "image/png",
     });
-    expect(Buffer.from(shot.content[0].data, "base64").toString()).toBe("png");
+    expect(Buffer.from(shot.content[0].data, "base64")).toEqual(PNG);
   });
+
+  it("keeps independent original PNGs and metadata in the host's shared projects folder", async () => {
+    const host = mkdtempSync(join(tmpdir(), "sim-host-"));
+    dirs.push(host);
+    const handlers = createSimHandlers({
+      env: { SIM_MCP_PATH_MAP: `/projects=${host}` },
+      run: fakeRun([]),
+    });
+
+    const shots = await Promise.all([
+      handlers.sim_screenshot({ save: true }),
+      handlers.sim_screenshot({ save: true }),
+    ]);
+
+    const paths = shots.map(({ content }) => JSON.parse(content[1].text));
+    expect(paths[0].path).not.toBe(paths[1].path);
+    for (const shot of paths) {
+      expect(shot).toMatchObject({
+        platform: "ios",
+        deviceId: "AAA",
+        width: 1,
+        height: 1,
+      });
+      expect(shot.path).toMatch(/^\/projects\/\.openhands-captures\//);
+      expect(readFileSync(shot.path.replace("/projects", host))).toEqual(PNG);
+      expect(
+        JSON.parse(
+          readFileSync(shot.metadataPath.replace("/projects", host), "utf8"),
+        ),
+      ).toEqual(shot);
+    }
+  });
+
+  it("compares shared originals and refuses paths that resolve outside the workspace", async () => {
+    const host = mkdtempSync(join(tmpdir(), "sim-host-"));
+    const external = mkdtempSync(join(tmpdir(), "sim-external-"));
+    dirs.push(host, external);
+    writeFileSync(join(host, "reference.png"), PNG);
+    writeFileSync(join(host, "actual.png"), PNG);
+    writeFileSync(join(external, "private.png"), PNG);
+    symlinkSync(join(external, "private.png"), join(host, "escape.png"));
+    let calls = 0;
+    const handlers = createSimHandlers({
+      env: {
+        SIM_MCP_PATH_MAP: `/projects=${host}`,
+        SIM_MCP_PIXEL_DIFF_BIN: "/fake/pixel-diff",
+      },
+      run: async (cmd, args) => {
+        expect(cmd).toBe("/fake/pixel-diff");
+        calls++;
+        expect(args[3]).toBe("0");
+        writeFileSync(args[2], PNG);
+        return {
+          stdout: '{"width":1,"height":1,"changedPixels":0,"percentChanged":0}',
+        };
+      },
+    });
+
+    const compared = await handlers.pixel_compare({
+      reference: "/projects/reference.png",
+      actual: "/projects/actual.png",
+    });
+    const result = JSON.parse(compared.content[1].text);
+    expect(result).toMatchObject({
+      changedPixels: 0,
+      percentChanged: 0,
+      threshold: 0,
+    });
+    expect(readFileSync(result.path.replace("/projects", host))).toEqual(PNG);
+    await expect(
+      handlers.pixel_compare({
+        reference: "/projects/escape.png",
+        actual: "/projects/actual.png",
+      }),
+    ).rejects.toThrow(/fuera/);
+    expect(calls).toBe(1);
+  });
+
+  it.skipIf(process.platform !== "darwin")(
+    "locates a changed pixel and applies a per-channel tolerance without resizing",
+    () => {
+      const host = mkdtempSync(join(tmpdir(), "mobile-pixels-"));
+      dirs.push(host);
+      const engine = join(host, "pixel-diff");
+      const reference = join(host, "reference.png");
+      const actual = join(host, "actual.png");
+      const diff = join(host, "diff.png");
+      const small = join(host, "small.png");
+      writeFileSync(
+        reference,
+        Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAAEUlEQVR4nGMQEZH7D8MMyBwAWr8HnwZbMdQAAAAASUVORK5CYII=",
+          "base64",
+        ),
+      );
+      writeFileSync(
+        actual,
+        Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAAFklEQVR4nGMQEZH7LwPEIJpBBMoAYQBbZweni1XG4gAAAABJRU5ErkJggg==",
+          "base64",
+        ),
+      );
+      writeFileSync(small, PNG);
+      execFileSync("xcrun", [
+        "swiftc",
+        "-O",
+        "scripts/mobile-pixel-diff.swift",
+        "-o",
+        engine,
+      ]);
+
+      const compare = (path: string, threshold: number) =>
+        JSON.parse(
+          execFileSync(engine, [reference, path, diff, String(threshold)], {
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "pipe"],
+          }),
+        );
+      expect(compare(actual, 7)).toMatchObject({
+        width: 3,
+        height: 2,
+        totalPixels: 6,
+        changedPixels: 1,
+        bounds: { x: 1, y: 0, width: 1, height: 1 },
+      });
+      expect(compare(actual, 8)).toMatchObject({
+        changedPixels: 0,
+        bounds: null,
+      });
+      expect(() => compare(small, 0)).toThrow(/dimensiones distintas/);
+    },
+    30_000,
+  );
 
   it("explains how to get AXe when it is missing", async () => {
     const handlers = createSimHandlers({

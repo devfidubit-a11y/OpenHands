@@ -93,9 +93,14 @@ TOOL_PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin"
 xml_text() { printf '%s' "$1" | sed 's/\&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
 
 mkdir -p "$APP_DIR" "$(dirname "$PLIST")" "$LOG_DIR"
+PIXEL_DIFF_BUILD="$(mktemp -d "${TMPDIR:-/tmp}/openhands-pixel-diff.XXXXXX")"
+trap 'rm -rf "$PIXEL_DIFF_BUILD"' EXIT
+xcrun swiftc -O "$REPO/scripts/mobile-pixel-diff.swift" -o "$PIXEL_DIFF_BUILD/mobile-pixel-diff"
+install -m 0755 "$PIXEL_DIFF_BUILD/mobile-pixel-diff" "$APP_DIR/mobile-pixel-diff"
 cp "$REPO/scripts/pen-mcp-gateway.mjs" "$APP_DIR/mcp-gateway.mjs"
 cp "$REPO/scripts/sim-mcp.mjs" "$APP_DIR/sim-mcp.mjs"
 cp "$REPO/scripts/android-emu.mjs" "$APP_DIR/android-emu.mjs"
+cp "$REPO/scripts/mobile-captures.mjs" "$APP_DIR/mobile-captures.mjs"
 
 ANDROID_ENV=""
 [ -n "$ANDROID_SDK" ] && ANDROID_ENV="$ANDROID_ENV    <key>ANDROID_HOME</key><string>$ANDROID_SDK</string>
@@ -127,6 +132,7 @@ cat > "$PLIST" <<PLIST
     <key>PEN_MCP_TIMEOUT_MS</key><string>1800000</string>
     <key>PEN_MCP_RESUME_IDLE</key><string>true</string>
     <key>SIM_MCP_PATH_MAP</key><string>$(xml_text "$PATH_MAP")</string>
+    <key>SIM_MCP_PIXEL_DIFF_BIN</key><string>$(xml_text "$APP_DIR/mobile-pixel-diff")</string>
     <key>FLUTTER_BIN</key><string>$(xml_text "$FLUTTER")</string>
     <key>PATH</key><string>$(xml_text "$TOOL_PATH")</string>
     <key>HOME</key><string>$HOME</string>
