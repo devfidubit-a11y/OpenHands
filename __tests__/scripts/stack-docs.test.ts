@@ -279,6 +279,8 @@ describe("dev MCPs and expert profiles", () => {
       "flutter",
       "mobile-qa",
       "mobile-app-expert",
+      "design-ux-auditor",
+      "design-ui-implementer",
     ]);
     const profile = buildExpertProfile("flutter", {
       llm_profile_ref: "claude-opus-5-5",
@@ -339,8 +341,15 @@ describe("dev MCPs and expert profiles", () => {
         flutter: "updated",
         "mobile-qa": "exists",
         "mobile-app-expert": "created",
+        "design-ux-auditor": "created",
+        "design-ui-implementer": "created",
       });
-      expect(posted).toEqual(["flutter", "mobile-app-expert"]);
+      expect(posted).toEqual([
+        "flutter",
+        "mobile-app-expert",
+        "design-ux-auditor",
+        "design-ui-implementer",
+      ]);
     } finally {
       vi.unstubAllGlobals();
       PREVIOUS_SUFFIXES.flutter.pop();

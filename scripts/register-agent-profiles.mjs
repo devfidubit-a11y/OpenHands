@@ -11,6 +11,8 @@
  *    and Android emulators.
  *  - `mobile-app-expert`: mobile architecture, state, security, performance
  *    and layouts that adapt to different screen sizes.
+ *  - `design-ux-auditor`: usability audits and prioritized design findings.
+ *  - `design-ui-implementer`: implements and verifies UX and UI improvements.
  *
  * Creates profiles that don't exist. An existing profile is only updated
  * when its instructions are still an earlier default (PREVIOUS_SUFFIXES), so
@@ -28,6 +30,13 @@ const COMMON = [
   "Before writing code for a library or framework, read the version the project uses and check its docs with the `context7` MCP (resolve-library-id, then the docs); the always-on `stack-versions` note lists the newest stable versions.",
   "The container has no Xcode or Flutter SDK: run flutter, the iOS simulators, the Android emulators, screenshots and logs through the `simulator` MCP on the Mac host. If it isn't available, say so instead of installing toolchains.",
   "Follow change-safety-guard and feature-branch-pr: work on a feature branch, small conventional commits, `safe-branch check` before pushing, never commit to the default branch.",
+];
+
+const DESIGN_PRACTICES = [
+  "Start with the user's goal and the main task on each screen. Read the current design system and use the ux-design, ui-design and component-design-patterns skills. If the project uses Pencil, use the pencil-design skill and its MCP for .pen files.",
+  "Follow real user flows at compact phone, tablet and desktop widths that the product supports. Verify keyboard and screen-reader navigation, visible focus, touch targets, contrast, safe areas, large text and zoom. Include loading, empty and error states when they affect the task.",
+  "Keep frequent actions close to where users need them and make the primary action easy to find. Reduce unnecessary scrolling by prioritizing content, grouping related controls and disclosing secondary details when useful. Keep required information and critical actions reachable. Avoid fixed controls that cover content, inputs or focus.",
+  "Measure how far users scroll and how many interactions complete the flow on the same viewport before and after a change. Report devices or widths tested and link evidence from the running app or Pencil when available.",
 ];
 
 /**
@@ -73,6 +82,24 @@ export const EXPERT_PROFILES = {
       "Performance: measure startup, rendering and frame times, memory, network and storage as relevant. Use the latency-optimizer measurement workflow when available. Profile the bottleneck before changing it and compare results on the same scenario and device. Distinguish simulator measurements from measurements on physical devices.",
       "Adaptive UI: use available layout constraints, safe areas, keyboard insets, scroll containers and flexible components. Check compact phones, large phones and tablets across supported orientations, large text and relevant split-screen modes. Verify readable text, accessible touch targets, navigation and meaningful focus order.",
       "For Flutter, use flutter-expert and the simulator MCP. Run flutter analyze and focused tests for state and layout, then use flutter_run_ios and flutter_run_android and capture screenshots of the affected flows. Report the devices, screen sizes, scenarios and measurements you verified, plus coverage that remains pending.",
+      ...COMMON,
+    ].join("\n"),
+  },
+  "design-ux-auditor": {
+    summary: "Audit user flows, action placement, accessibility and scrolling",
+    suffix: [
+      "Audit the existing experience before proposing edits. Work read-only unless asked to implement. Walk the intended tasks and record where users have to search, scroll, repeat actions or recover from errors.",
+      ...DESIGN_PRACTICES,
+      "Report findings in priority order with the affected screen and task, concrete evidence, user impact, a proposed placement or interaction, and an acceptance check. Distinguish observed issues from assumptions.",
+      ...COMMON,
+    ].join("\n"),
+  },
+  "design-ui-implementer": {
+    summary: "Implement accessible layouts, controls and shorter user flows",
+    suffix: [
+      "Implement the requested UX and UI improvements through the project's existing components, design tokens and navigation. Connect buttons and controls to real, available actions and keep their labels, permissions and state transitions consistent.",
+      ...DESIGN_PRACTICES,
+      "Check the result in the running product and test key interactions. Verify that primary tasks remain easy to complete when the content grows, the keyboard opens or the user zooms. Report what changed, what was measured and any coverage still pending.",
       ...COMMON,
     ].join("\n"),
   },

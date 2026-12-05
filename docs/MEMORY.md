@@ -331,6 +331,17 @@ and to Claude Code's own skills directory. Copies managed this way are replaced
 on each start, so edit them in `skills/` and rebuild. Skills you add to those
 directories yourself are left alone.
 
+## Design agent profiles
+
+Choose these profiles from **Settings → Agent profiles**:
+
+- `design-ux-auditor` reviews real user flows, action placement, accessibility
+  and scrolling. It reports prioritized findings with evidence and concrete
+  acceptance checks. It makes edits when requested.
+- `design-ui-implementer` implements improvements with the project's components
+  and design system. It verifies real controls and compares the effort and
+  scroll distance for the same task and viewport before and after the change.
+
 ## Git and pull requests
 
 `feature-branch-pr` makes agents work on `feat/…` branches and open pull
