@@ -75,6 +75,9 @@ function imageScriptGraph(): { scripts: Set<string>; packages: Set<string> } {
 
 describe("Docker image script imports", () => {
   const { scripts, packages } = imageScriptGraph();
+  const copyLines = dockerfile
+    .split("\n")
+    .map((line) => line.replace(/^COPY --chmod=\S+\s+/, "COPY "));
 
   it("finds the scripts the entrypoint runs", () => {
     expect(scripts).toContain("static-server.mjs");
@@ -82,7 +85,7 @@ describe("Docker image script imports", () => {
   });
 
   it.each([...scripts].sort())("copies %s into /opt/agent-canvas", (script) => {
-    expect(dockerfile).toContain(
+    expect(copyLines).toContain(
       `COPY scripts/${script} /opt/agent-canvas/${script}`,
     );
   });
