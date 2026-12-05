@@ -1,5 +1,11 @@
 // @ts-nocheck -- tests a plain-JS script: allowJs infers `= null` defaults as type null.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -20,6 +26,10 @@ import {
 } from "../../scripts/sim-mcp.mjs";
 
 const dirs: string[] = [];
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMQEZH7DwABzAFGTF68UQAAAABJRU5ErkJggg==",
+  "base64",
+);
 const tmp = () => {
   const dir = mkdtempSync(join(tmpdir(), "emu-"));
   dirs.push(dir);
@@ -104,7 +114,7 @@ function fakeHost({ booted = true } = {}) {
     if (line.includes("getprop sys.boot_completed")) return { stdout: "1\n" };
     if (line.includes("exec-out screencap"))
       return {
-        stdout: Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2]),
+        stdout: PNG,
         encoding: opts.encoding,
       };
     return { stdout: "" };
@@ -127,6 +137,28 @@ describe("android-emu handlers", () => {
       sleep: async () => null,
       ...extra,
     });
+
+  it("saves the emulator's original PNG through the simulator MCP", async () => {
+    const host = fakeHost();
+    const projects = tmp();
+    const handlers = createSimHandlers({
+      env: {
+        ANDROID_HOME: host.sdk,
+        SIM_MCP_PATH_MAP: `/projects=${projects}`,
+      },
+      run: host.run,
+    });
+
+    const shot = await handlers.emu_screenshot({ device: "pixel", save: true });
+    const metadata = JSON.parse(shot.content[1].text);
+    expect(metadata).toMatchObject({
+      platform: "android",
+      deviceId: "emulator-5554",
+    });
+    expect(readFileSync(metadata.path.replace("/projects", projects))).toEqual(
+      PNG,
+    );
+  });
 
   it("lists AVDs and boots one headless", async () => {
     const host = fakeHost({ booted: false });

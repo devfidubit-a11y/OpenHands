@@ -34,6 +34,11 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { ANDROID_TOOLS, createAndroidHandlers } from "./android-emu.mjs";
+import {
+  CAPTURE_PROPERTIES,
+  PIXEL_COMPARE_TOOL,
+  createMobileCaptures,
+} from "./mobile-captures.mjs";
 
 const MINUTE = 60_000;
 
@@ -175,8 +180,8 @@ export const SIM_TOOLS = [
   {
     name: "sim_screenshot",
     description:
-      "PNG screenshot of a simulator screen (default: the booted one). Use it to check your UI change.",
-    inputSchema: { type: "object", properties: { device: { type: "string" } } },
+      "PNG screenshot of a simulator screen (default: the booted one). Set save:true to keep the original and receive its shared path.",
+    inputSchema: { type: "object", properties: CAPTURE_PROPERTIES },
   },
   {
     name: "sim_open_url",
@@ -288,6 +293,7 @@ export const SIM_TOOLS = [
     },
   },
   ...ANDROID_TOOLS,
+  PIXEL_COMPARE_TOOL,
 ];
 
 function defaultRun(
@@ -329,6 +335,13 @@ export function createSimHandlers({
   spawn = undefined,
 } = {}) {
   const map = parsePathMap(env.SIM_MCP_PATH_MAP);
+  const toHost = (path) => hostPath(path, map);
+  const captures = createMobileCaptures({
+    map,
+    hostPath: toHost,
+    run,
+    pixelDiffBin: env.SIM_MCP_PIXEL_DIFF_BIN,
+  });
   const flutter = env.FLUTTER_BIN || "flutter";
   const axe = env.AXE_BIN || "axe";
   const simctl = (args, opts) => run("xcrun", ["simctl", ...args], opts);
@@ -363,8 +376,10 @@ export function createSimHandlers({
       run,
       ...(spawn ? { spawn } : {}),
       flutter,
-      hostPath: (path) => hostPath(path, map),
+      hostPath: toHost,
+      screenshot: captures.screenshot,
     }),
+    pixel_compare: captures.pixelCompare,
     async sim_list() {
       const list = await devices();
       return text(
@@ -396,24 +411,18 @@ export function createSimHandlers({
       if (d.state === "Booted") await simctl(["shutdown", d.udid]);
       return text(`${d.name} apagado`);
     },
-    async sim_screenshot({ device: wanted } = {}) {
+    async sim_screenshot({ device: wanted, save } = {}) {
       const d = await device(wanted);
       const dir = mkdtempSync(join(tmpdir(), "sim-shot-"));
       try {
         const file = join(dir, "screen.png");
         await simctl(["io", d.udid, "screenshot", "--type=png", file]);
-        // Keep the image small enough for the model's context.
-        await run("sips", ["-Z", "1400", file]).catch(() => null);
-        return {
-          content: [
-            {
-              type: "image",
-              data: readFileSync(file).toString("base64"),
-              mimeType: "image/png",
-            },
-            { type: "text", text: `${d.name} (${d.os})` },
-          ],
-        };
+        return await captures.screenshot(readFileSync(file), {
+          save,
+          platform: "ios",
+          deviceLabel: `${d.name} (${d.os})`,
+          deviceId: d.udid,
+        });
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

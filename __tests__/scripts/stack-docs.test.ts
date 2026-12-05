@@ -277,6 +277,7 @@ describe("dev MCPs and expert profiles", () => {
   it("builds the expert profiles on the default profile's LLM", () => {
     expect(Object.keys(EXPERT_PROFILES)).toEqual([
       "flutter",
+      "flutter-diagnostics",
       "mobile-qa",
       "mobile-app-expert",
       "design-ux-auditor",
@@ -339,6 +340,7 @@ describe("dev MCPs and expert profiles", () => {
       );
       expect(results).toEqual({
         flutter: "updated",
+        "flutter-diagnostics": "created",
         "mobile-qa": "exists",
         "mobile-app-expert": "created",
         "design-ux-auditor": "created",
@@ -346,6 +348,7 @@ describe("dev MCPs and expert profiles", () => {
       });
       expect(posted).toEqual([
         "flutter",
+        "flutter-diagnostics",
         "mobile-app-expert",
         "design-ux-auditor",
         "design-ui-implementer",

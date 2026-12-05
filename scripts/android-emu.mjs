@@ -13,6 +13,7 @@
 import { spawn as defaultSpawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { CAPTURE_PROPERTIES, imagePreview } from "./mobile-captures.mjs";
 
 const MINUTE = 60_000;
 
@@ -45,8 +46,8 @@ export const ANDROID_TOOLS = [
   {
     name: "emu_screenshot",
     description:
-      "PNG screenshot of an emulator screen (default: the running one).",
-    inputSchema: { type: "object", properties: { device: { type: "string" } } },
+      "PNG screenshot of an emulator screen (default: the running one). Set save:true to keep the original and receive its shared path.",
+    inputSchema: { type: "object", properties: CAPTURE_PROPERTIES },
   },
   {
     name: "emu_install",
@@ -255,6 +256,12 @@ export function createAndroidHandlers({
   run,
   spawn = defaultSpawn,
   hostPath,
+  screenshot = async (png, { deviceLabel }) => ({
+    content: [
+      await imagePreview(png, run, false),
+      { type: "text", text: deviceLabel },
+    ],
+  }),
   flutter = env.FLUTTER_BIN || "flutter",
   sleep = (ms) => new Promise((done) => setTimeout(done, ms)),
   bootTimeoutMs = 4 * MINUTE,
@@ -430,7 +437,7 @@ export function createAndroidHandlers({
       await adb(["-s", d.serial, "emu", "kill"]);
       return { content: [{ type: "text", text: `${label(d)} apagado` }] };
     },
-    async emu_screenshot({ device: wanted } = {}) {
+    async emu_screenshot({ device: wanted, save } = {}) {
       const d = await device(wanted);
       const { stdout } = await adb(
         ["-s", d.serial, "exec-out", "screencap", "-p"],
@@ -439,18 +446,12 @@ export function createAndroidHandlers({
         },
       );
       const png = Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout);
-      if (png.subarray(1, 4).toString() !== "PNG")
-        throw new Error("la captura no devolvió un PNG");
-      return {
-        content: [
-          {
-            type: "image",
-            data: png.toString("base64"),
-            mimeType: "image/png",
-          },
-          { type: "text", text: label(d) },
-        ],
-      };
+      return screenshot(png, {
+        save,
+        platform: "android",
+        deviceLabel: label(d),
+        deviceId: d.serial,
+      });
     },
     async emu_install({ device: wanted, apk_path }) {
       const d = await device(wanted);
