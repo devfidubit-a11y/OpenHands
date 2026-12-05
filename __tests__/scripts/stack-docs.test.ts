@@ -11,6 +11,10 @@ import {
   // @ts-expect-error -- plain ESM script without type declarations
 } from "../../scripts/stack-docs-lib.mjs";
 import {
+  RELEASE_HISTORY,
+  queueReleases,
+} from "../../scripts/stack-release-history.mjs";
+import {
   buildContext7Server,
   buildSimMcpServer,
   // @ts-expect-error -- plain ESM script without type declarations
@@ -56,6 +60,11 @@ const FEEDS: Record<string, string> = {
       ],
     },
   }),
+  "https://storage.googleapis.com/dart-archive/channels/stable/release/latest/VERSION":
+    JSON.stringify({
+      version: "3.14.2",
+      date: "2026-12-01",
+    }),
   "https://registry.npmjs.org/next/latest": JSON.stringify({
     version: "16.4.6",
   }),
@@ -95,11 +104,11 @@ const FEEDS: Record<string, string> = {
         },
       ],
     }),
-  "https://api.github.com/repos/llvm/llvm-project/releases/latest":
-    JSON.stringify({
-      tag_name: "llvmorg-23.1.6",
-      published_at: "2026-11-17T00:00:00Z",
-    }),
+  "https://github.com/llvm/llvm-project/releases.atom": `<feed>
+      <entry><id>tag:github.com,2008:Repository/42/llvmorg-24.0.0-rc1</id></entry>
+      <entry><id>tag:github.com,2008:Repository/42/llvmorg-23.1.6</id><updated>2026-11-17T00:00:00Z</updated></entry>
+      <entry><id>tag:github.com,2008:Repository/42/llvmorg-23.1.5</id></entry>
+    </feed>`,
   "https://registry.npmjs.org/typescript/latest": JSON.stringify({
     version: "7.0.2",
   }),
@@ -123,6 +132,7 @@ describe("stack docs watcher", () => {
       version: "3.50.1",
       detail: "Dart 3.14.0",
     });
+    expect(versions.dart.version).toBe("3.14.2");
     expect(versions.node).toMatchObject({
       version: "26.13.1",
       detail: "LTS · current 27.1.0",
@@ -140,6 +150,47 @@ describe("stack docs watcher", () => {
     expect(versions.javascript.detail).toBe("TypeScript · ECMAScript 2026");
     expect(versions.java).toMatchObject({ version: "27", detail: "LTS 25" });
     expect(versions.nestjs.docs[0]).toContain("/v12.6.3");
+  });
+
+  it("replays distinct LLVM releases across a restart without adding a prerelease", async () => {
+    const state: Record<string, any> = {
+      versions: { cpp: { version: "23.1.4" } },
+    };
+    const { versions } = await fetchVersions(["cpp"], get);
+    const history = await RELEASE_HISTORY.cpp(async (url) => {
+      if (url.endsWith("?page=1"))
+        return '<a href="/llvm/llvm-project/releases/tag/llvmorg-23.1.4">LLVM 23.1.4</a>';
+      return get(url);
+    }, "23.1.4");
+
+    queueReleases(state, "cpp", versions.cpp, history);
+    const restored = JSON.parse(JSON.stringify(state));
+    restored.releaseFeeds.cpp.pending.splice(0, 1);
+    queueReleases(restored, "cpp", versions.cpp, history);
+
+    expect(history.map((release) => release.version)).toEqual([
+      "23.1.6",
+      "23.1.5",
+      "23.1.4",
+    ]);
+    expect(
+      restored.releaseFeeds.cpp.pending.map((release) => release.version),
+    ).toEqual(["23.1.5"]);
+  });
+
+  it("keeps pending docs and records new releases on older supported lines", () => {
+    const previous = { version: "3.15.2", docs: ["https://example.com/3152"] };
+    const maintenance = {
+      version: "3.14.10",
+      docs: ["https://example.com/31410"],
+    };
+    const state = {};
+
+    queueReleases(state, "python", previous, [previous]);
+    queueReleases(state, "python", previous, [maintenance, previous]);
+    queueReleases(state, "python", previous, [maintenance]);
+
+    expect(state.releaseFeeds.python.pending).toEqual([previous, maintenance]);
   });
 
   it("keeps the last known version when a feed fails", async () => {
@@ -223,8 +274,12 @@ describe("dev MCPs and expert profiles", () => {
     expect(sim.timeout).toBeGreaterThanOrEqual(1_800_000);
   });
 
-  it("builds the flutter and mobile-qa profiles on the default profile's LLM", () => {
-    expect(Object.keys(EXPERT_PROFILES)).toEqual(["flutter", "mobile-qa"]);
+  it("builds the expert profiles on the default profile's LLM", () => {
+    expect(Object.keys(EXPERT_PROFILES)).toEqual([
+      "flutter",
+      "mobile-qa",
+      "mobile-app-expert",
+    ]);
     const profile = buildExpertProfile("flutter", {
       llm_profile_ref: "claude-opus-5-5",
       public_skills: ["github"],
@@ -280,8 +335,12 @@ describe("dev MCPs and expert profiles", () => {
         () => null,
         fetchImpl,
       );
-      expect(results).toEqual({ flutter: "updated", "mobile-qa": "exists" });
-      expect(posted).toEqual(["flutter"]);
+      expect(results).toEqual({
+        flutter: "updated",
+        "mobile-qa": "exists",
+        "mobile-app-expert": "created",
+      });
+      expect(posted).toEqual(["flutter", "mobile-app-expert"]);
     } finally {
       vi.unstubAllGlobals();
       PREVIOUS_SUFFIXES.flutter.pop();

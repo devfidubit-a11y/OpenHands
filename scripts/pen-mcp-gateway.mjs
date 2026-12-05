@@ -17,7 +17,8 @@
  * Env: PEN_MCP_BIN (the Pen MCP binary), PEN_MCP_ARGS (default
  * "--app desktop --agent openhands"), PEN_MCP_PORT (8931), PEN_MCP_HOST
  * (127.0.0.1), PEN_MCP_TOKEN, PEN_MCP_TIMEOUT_MS (300000),
- * PEN_MCP_IDLE_MS (3600000).
+ * PEN_MCP_IDLE_MS (3600000), PEN_MCP_RESUME_IDLE (true to retain HTTP
+ * sessions when their stdio processes stop).
  */
 
 import { spawn } from "node:child_process";
@@ -40,6 +41,7 @@ export function gatewayConfig(env = process.env) {
     token: env.PEN_MCP_TOKEN || "",
     timeoutMs: Number(env.PEN_MCP_TIMEOUT_MS || 300_000),
     idleMs: Number(env.PEN_MCP_IDLE_MS || 3_600_000),
+    resumeIdle: env.PEN_MCP_RESUME_IDLE === "true",
   };
 }
 
@@ -90,6 +92,7 @@ export class StdioSession {
     );
     this.child.on("exit", () => this.close("MCP server process exited"));
     this.child.on("error", (error) => this.close(error.message));
+    this.child.stdin.on("error", (error) => this.close(error.message));
   }
 
   onLine(line) {
@@ -102,6 +105,7 @@ export class StdioSession {
     if (isResponse(message)) {
       const waiter = this.pending.get(String(message.id));
       if (waiter) {
+        this.lastUsed = Date.now();
         this.pending.delete(String(message.id));
         clearTimeout(waiter.timer);
         waiter.resolve(message);
@@ -164,6 +168,7 @@ export class StdioSession {
       });
     }
     this.pending.clear();
+    this.child.stdin.destroy();
     try {
       this.child.kill();
     } catch {
@@ -198,6 +203,28 @@ export function createGateway(
   { spawnFn = spawn, log = () => {} } = {},
 ) {
   const sessions = new Map();
+
+  function openProcess() {
+    return new StdioSession({
+      bin: config.bin,
+      args: config.args,
+      spawnFn,
+      log,
+    });
+  }
+
+  async function restoreProcess(session) {
+    const child = openProcess();
+    session.child = child;
+    const reply = await child.send(session.initialize, config.timeoutMs);
+    if (!reply?.result || child.closed) {
+      child.close();
+      throw new Error(reply?.error?.message || "MCP initialization failed");
+    }
+    await child.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+    return child;
+  }
+
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://gateway");
     if (url.pathname === "/health") {
@@ -214,7 +241,7 @@ export function createGateway(
     }
     const sessionId = req.headers["mcp-session-id"];
     if (req.method === "DELETE") {
-      sessions.get(sessionId)?.close();
+      sessions.get(sessionId)?.child?.close();
       sessions.delete(sessionId);
       return sendJson(res, 200);
     }
@@ -239,25 +266,21 @@ export function createGateway(
     }
     const messages = Array.isArray(payload) ? payload : [payload];
     let session = sessionId ? sessions.get(sessionId) : null;
-    const initializing = messages.some((item) => item?.method === "initialize");
-    if (!session && initializing) {
+    const initialize = messages.find((item) => item?.method === "initialize");
+    if (!session && initialize) {
       if (!existsSync(config.bin) && spawnFn === spawn) {
         return sendJson(res, 503, {
           error: `Pen MCP binary not found: ${config.bin}`,
         });
       }
-      session = new StdioSession({
-        bin: config.bin,
-        args: config.args,
-        spawnFn,
-        log,
-      });
+      const child = openProcess();
+      session = { id: child.id, initialize, child, restoring: null };
       sessions.set(session.id, session);
       log(
         `[gateway] session ${session.id.slice(0, 8)} started (${sessions.size} open)`,
       );
     }
-    if (!session || session.closed) {
+    if (!session || (!config.resumeIdle && session.child.closed)) {
       if (session) sessions.delete(session.id);
       return sendJson(res, 404, {
         jsonrpc: "2.0",
@@ -265,9 +288,26 @@ export function createGateway(
         error: { code: -32001, message: "Session not found" },
       });
     }
+    let child = session.child;
+    if (session.restoring || !child || child.closed) {
+      // Keep the client's HTTP session while replacing only the local process.
+      // Establish the new stdio session before forwarding any pending calls.
+      session.restoring ??= restoreProcess(session).finally(() => {
+        session.restoring = null;
+      });
+      try {
+        child = await session.restoring;
+      } catch (error) {
+        return sendJson(res, 502, {
+          jsonrpc: "2.0",
+          id: null,
+          error: { code: -32000, message: error.message },
+        });
+      }
+    }
     const results = (
       await Promise.all(
-        messages.map((item) => session.send(item, config.timeoutMs)),
+        messages.map((item) => child.send(item, config.timeoutMs)),
       )
     ).filter(Boolean);
     const headers = { "Mcp-Session-Id": session.id };
@@ -283,16 +323,20 @@ export function createGateway(
   const reaper = setInterval(() => {
     const now = Date.now();
     for (const [id, session] of sessions) {
-      if (session.closed || now - session.lastUsed > config.idleMs) {
-        session.close("idle");
-        sessions.delete(id);
+      const { child } = session;
+      if (!child || session.restoring || child.pending.size) continue;
+      if (child.closed || now - child.lastUsed > config.idleMs) {
+        child.close("idle");
+        if (config.resumeIdle) session.child = null;
+        else sessions.delete(id);
       }
     }
   }, 60_000);
   reaper.unref();
   server.on("close", () => {
     clearInterval(reaper);
-    for (const session of sessions.values()) session.close("gateway stopped");
+    for (const session of sessions.values())
+      session.child?.close("gateway stopped");
     sessions.clear();
   });
   return { server, sessions };

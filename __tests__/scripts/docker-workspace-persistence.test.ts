@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -46,5 +47,72 @@ describe("Docker workspace persistence", () => {
       .split(/[\s\\]+/);
 
     expect(created).toContain(bakedWorkingDir);
+  });
+});
+
+const composeAvailable =
+  spawnSync("docker", ["compose", "version"], { cwd: repoRoot }).status === 0;
+
+describe.skipIf(!composeAvailable)("Docker Compose workspace mounts", () => {
+  function services(...files: string[]) {
+    const result = spawnSync(
+      "docker",
+      [
+        "compose",
+        "--env-file",
+        "docker/.env.example",
+        "--profile",
+        "docker",
+        ...files.flatMap((file) => ["-f", `docker/${file}`]),
+        "config",
+        "--format",
+        "json",
+      ],
+      { cwd: repoRoot, encoding: "utf-8" },
+    );
+
+    expect(result.status, result.stderr).toBe(0);
+    return JSON.parse(result.stdout).services;
+  }
+
+  it("binds the Kingston workspace at the same path in Canvas and its Docker engine when opted in", () => {
+    const base = services("compose.yml");
+    const enabled = services("compose.yml", "compose.kingston.yml");
+    const workspacePath = "/Volumes/KINGSTON";
+
+    for (const name of ["agent-canvas", "docker"]) {
+      expect(enabled[name].volumes).toEqual([
+        ...base[name].volumes,
+        expect.objectContaining({
+          type: "bind",
+          source: workspacePath,
+          target: workspacePath,
+          bind: expect.objectContaining({ create_host_path: false }),
+        }),
+      ]);
+    }
+    expect(enabled.memory.volumes).toEqual(base.memory.volumes);
+  });
+
+  it("publishes Flutter on loopback and preserves the Canvas configuration and internal memory port", () => {
+    const base = services("compose.yml");
+    const enabled = services("compose.yml", "compose.flutter-web.yml");
+
+    expect(enabled["agent-canvas"]).toEqual(base["agent-canvas"]);
+    expect(enabled["flutter-web"].ports).toEqual([
+      expect.objectContaining({
+        host_ip: "127.0.0.1",
+        published: "8765",
+        target: 8765,
+      }),
+    ]);
+    expect(enabled.memory.ports).toEqual([
+      expect.objectContaining({
+        host_ip: "127.0.0.1",
+        published: "8766",
+        target: 8765,
+      }),
+    ]);
+    expect(enabled.memory.volumes).toEqual(base.memory.volumes);
   });
 });

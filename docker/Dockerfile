@@ -52,9 +52,11 @@ COPY . .
 ARG VITE_POSTHOG_API_KEY=""
 ARG VITE_BASE_PATH="/canvas"
 ARG VITE_WORKING_DIR="/projects"
+ARG VITE_USER_PROMPT_QUEUE="false"
 ENV VITE_POSTHOG_API_KEY=${VITE_POSTHOG_API_KEY}
 ENV VITE_BASE_PATH=${VITE_BASE_PATH}
 ENV VITE_WORKING_DIR=${VITE_WORKING_DIR}
+ENV VITE_USER_PROMPT_QUEUE=${VITE_USER_PROMPT_QUEUE}
 RUN npm run build
 
 # ── Stage 1b: Generate shell-sourceable defaults from config/defaults.json ──
@@ -214,8 +216,9 @@ COPY scripts/register-memory-mcp.mjs /opt/agent-canvas/register-memory-mcp.mjs
 COPY scripts/register-pen-mcp.mjs /opt/agent-canvas/register-pen-mcp.mjs
 COPY scripts/register-dev-mcps.mjs /opt/agent-canvas/register-dev-mcps.mjs
 COPY scripts/register-agent-profiles.mjs /opt/agent-canvas/register-agent-profiles.mjs
-COPY scripts/stack-docs-lib.mjs /opt/agent-canvas/stack-docs-lib.mjs
-COPY scripts/stack-docs-watcher.mjs /opt/agent-canvas/stack-docs-watcher.mjs
+COPY --chmod=0644 scripts/stack-docs-lib.mjs /opt/agent-canvas/stack-docs-lib.mjs
+COPY --chmod=0644 scripts/stack-release-history.mjs /opt/agent-canvas/stack-release-history.mjs
+COPY --chmod=0644 scripts/stack-docs-watcher.mjs /opt/agent-canvas/stack-docs-watcher.mjs
 COPY scripts/memory-watcher.mjs /opt/agent-canvas/memory-watcher.mjs
 COPY scripts/memory-watcher-lib.mjs /opt/agent-canvas/memory-watcher-lib.mjs
 COPY scripts/knowledge-lib.mjs /opt/agent-canvas/knowledge-lib.mjs

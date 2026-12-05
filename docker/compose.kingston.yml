@@ -1,0 +1,14 @@
+# Local macOS override. Enable from docker/.env with
+# COMPOSE_FILE=compose.yml:compose.kingston.yml and run Compose from docker/.
+services:
+  agent-canvas:
+    volumes:
+      - &kingston-workspace
+        type: bind
+        source: /Volumes/KINGSTON
+        target: /Volumes/KINGSTON
+        bind:
+          create_host_path: false
+  docker:
+    volumes:
+      - *kingston-workspace

@@ -7,7 +7,8 @@
 #   scripts/install-sim-mcp-gateway.sh            # install or update, start
 #   scripts/install-sim-mcp-gateway.sh uninstall  # stop and remove
 #
-# Reads SIM_MCP_TOKEN (and SIM_MCP_PORT, PROJECTS_DIR, DOCUMENTS_DIR,
+# Reads SIM_MCP_TOKEN (and SIM_MCP_PORT, SIM_MCP_FLUTTER_BIN,
+# SIM_MCP_EXTRA_PATH_MAP, PROJECTS_DIR, DOCUMENTS_DIR,
 # ANDROID_HOME, JAVA_HOME, EMU_WINDOW) from docker/.env. Without ANDROID_HOME
 # or JAVA_HOME it uses the environment, then `flutter config` (android-sdk,
 # jdk-dir), then ~/Library/Android/sdk and /usr/libexec/java_home. Runs scripts/sim-mcp.mjs behind the same stdio → HTTP gateway
@@ -34,10 +35,18 @@ fi
 xcrun simctl help >/dev/null 2>&1 || { echo "Xcode command line tools not found (xcode-select -p)." >&2; exit 1; }
 NODE="$(command -v node || true)"
 [ -n "$NODE" ] || { echo "node not found in PATH." >&2; exit 1; }
-FLUTTER="$(command -v flutter || true)"
 AXE="$(command -v axe || true)"
 
 env_value() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- || true; }
+FLUTTER="${SIM_MCP_FLUTTER_BIN:-$(env_value SIM_MCP_FLUTTER_BIN)}"
+if [ -n "$FLUTTER" ]; then
+  [[ "$FLUTTER" = /* && -f "$FLUTTER" && -x "$FLUTTER" ]] || {
+    echo "SIM_MCP_FLUTTER_BIN must be an absolute path to an executable Flutter binary." >&2
+    exit 1
+  }
+else
+  FLUTTER="$(command -v flutter || true)"
+fi
 TOKEN="$(env_value SIM_MCP_TOKEN)"
 PORT="$(env_value SIM_MCP_PORT)"
 PORT="${PORT:-8932}"
@@ -73,10 +82,15 @@ host_dir() {
 }
 PATH_MAP="/projects=$(host_dir "$(env_value PROJECTS_DIR)" ./projects)"
 PATH_MAP="$PATH_MAP,/documents=$(host_dir "$(env_value DOCUMENTS_DIR)" ./documents)"
+EXTRA_PATH_MAP="$(env_value SIM_MCP_EXTRA_PATH_MAP)"
+if [ -n "$EXTRA_PATH_MAP" ]; then
+  PATH_MAP="$PATH_MAP,$EXTRA_PATH_MAP"
+fi
 
 TOOL_PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin"
 [ -n "$FLUTTER" ] && TOOL_PATH="$(dirname "$FLUTTER"):$TOOL_PATH"
 [ -n "$AXE" ] && TOOL_PATH="$(dirname "$AXE"):$TOOL_PATH"
+xml_text() { printf '%s' "$1" | sed 's/\&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
 
 mkdir -p "$APP_DIR" "$(dirname "$PLIST")" "$LOG_DIR"
 cp "$REPO/scripts/pen-mcp-gateway.mjs" "$APP_DIR/mcp-gateway.mjs"
@@ -111,8 +125,10 @@ cat > "$PLIST" <<PLIST
     <key>PEN_MCP_PORT</key><string>$PORT</string>
     <key>PEN_MCP_HOST</key><string>127.0.0.1</string>
     <key>PEN_MCP_TIMEOUT_MS</key><string>1800000</string>
-    <key>SIM_MCP_PATH_MAP</key><string>$PATH_MAP</string>
-    <key>PATH</key><string>$TOOL_PATH</string>
+    <key>PEN_MCP_RESUME_IDLE</key><string>true</string>
+    <key>SIM_MCP_PATH_MAP</key><string>$(xml_text "$PATH_MAP")</string>
+    <key>FLUTTER_BIN</key><string>$(xml_text "$FLUTTER")</string>
+    <key>PATH</key><string>$(xml_text "$TOOL_PATH")</string>
     <key>HOME</key><string>$HOME</string>
 $ANDROID_ENV  </dict>
   <key>RunAtLoad</key><true/>

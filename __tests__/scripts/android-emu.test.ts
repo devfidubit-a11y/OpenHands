@@ -222,4 +222,14 @@ describe("android-emu handlers", () => {
       "shell monkey -p com.example.app -c android.intent.category.LAUNCHER 1",
     );
   });
+
+  it("uses the requested AVD instead of the running emulator", async () => {
+    const host = fakeHost();
+    const h = make(host);
+
+    await expect(
+      h.flutter_run_android({ project: tmp(), avd: "missing_pixel" }),
+    ).rejects.toThrow('no existe el AVD "missing_pixel"');
+    expect(host.calls.some(([command]) => command === "flutter")).toBe(false);
+  });
 });

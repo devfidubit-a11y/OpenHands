@@ -55,6 +55,7 @@ cat > "$PLIST" <<PLIST
     <key>PEN_MCP_TOKEN</key><string>$TOKEN</string>
     <key>PEN_MCP_PORT</key><string>$PORT</string>
     <key>PEN_MCP_HOST</key><string>127.0.0.1</string>
+    <key>PEN_MCP_RESUME_IDLE</key><string>true</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -66,7 +67,16 @@ PLIST
 chmod 600 "$PLIST"
 
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-launchctl bootstrap "gui/$(id -u)" "$PLIST"
+# launchd can still be unloading the previous service after bootout returns.
+for attempt in 1 2 3 4 5; do
+  if [ "$attempt" = 5 ]; then
+    launchctl bootstrap "gui/$(id -u)" "$PLIST"
+  elif launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null; then
+    break
+  else
+    sleep 1
+  fi
+done
 # The previous instance may still be stopping: wait up to 10 seconds.
 ok=""
 for _ in $(seq 1 20); do

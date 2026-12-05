@@ -90,11 +90,17 @@ describe("sim-mcp handlers", () => {
     });
     const log: string[][] = [];
     const handlers = createSimHandlers({
-      env: { SIM_MCP_PATH_MAP: `/projects=${host}`, FLUTTER_BIN: "flutter" },
-      run: fakeRun(log),
+      env: {
+        SIM_MCP_PATH_MAP: `/projects=/host/projects,/Volumes/KINGSTON/Mandalaapp=${host}`,
+        FLUTTER_BIN: "flutter",
+      },
+      run: async (cmd, args, options) => {
+        if (cmd === "flutter") expect(options.cwd).toBe(join(host, "app"));
+        return fakeRun(log)(cmd, args);
+      },
     });
     const result = await handlers.flutter_run_ios({
-      project: "/projects/app",
+      project: "/Volumes/KINGSTON/Mandalaapp/app",
       flavor: "dev",
     });
     expect(result.content[0].text).toContain("com.example.app");

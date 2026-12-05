@@ -1,0 +1,34 @@
+# Opt-in bridge to the Flutter development server running inside Canvas.
+services:
+  memory:
+    ports: !override
+      - "${MEMORY_BIND_ADDRESS:-127.0.0.1}:${MEMORY_API_PORT:-8766}:8765"
+
+  flutter-web:
+    image: ${AGENT_CANVAS_IMAGE:-agent-canvas:local}
+    restart: unless-stopped
+    init: true
+    entrypoint:
+      - node
+      - --input-type=module
+      - -e
+      - |
+        import { connect, createServer } from "node:net";
+
+        createServer({ allowHalfOpen: true }, (browser) => {
+          const flutter = connect({
+            host: "agent-canvas",
+            port: 8765,
+            allowHalfOpen: true,
+          });
+          const disconnect = () => {
+            browser.destroy();
+            flutter.destroy();
+          };
+          browser.on("error", disconnect);
+          flutter.on("error", disconnect);
+          browser.pipe(flutter);
+          flutter.pipe(browser);
+        }).listen(8765, "0.0.0.0");
+    ports:
+      - "127.0.0.1:8765:8765"

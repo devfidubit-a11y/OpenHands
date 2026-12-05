@@ -134,12 +134,16 @@ export const ANDROID_TOOLS = [
   {
     name: "flutter_run_android",
     description:
-      "Build a Flutter project for Android (flutter build apk --debug), install it on an emulator and launch it. Boots the first AVD if none is running. `project` is the app folder (container paths like /projects/app work). Takes a minute or more on the first build.",
+      "Build a Flutter project for Android (flutter build apk --debug), install it on an emulator and launch it. Select the emulator with device (AVD name or adb serial) or avd (AVD name). With neither, use the first running emulator or boot the first AVD. `project` is the app folder (container paths like /projects/app work). Takes a minute or more on the first build.",
     inputSchema: {
       type: "object",
       properties: {
         project: { type: "string" },
         device: { type: "string", description: "AVD name or adb serial" },
+        avd: {
+          type: "string",
+          description: "AVD name when device is omitted",
+        },
         target: { type: "string", description: "e.g. lib/main_dev.dart" },
         flavor: { type: "string" },
         dart_defines: { type: "array", items: { type: "string" } },
@@ -575,13 +579,14 @@ export function createAndroidHandlers({
     async flutter_run_android({
       project,
       device: wanted,
+      avd: requestedAvd,
       target,
       flavor,
       dart_defines = [],
     }) {
       const dir = hostPath(project);
       let d;
-      const value = String(wanted ?? "").trim();
+      const value = String(wanted ?? requestedAvd ?? "").trim();
       const live = (await running()).filter((x) => x.state === "device");
       d = value
         ? live.find((x) => x.serial === value || x.avd === value)

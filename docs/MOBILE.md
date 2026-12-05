@@ -33,7 +33,7 @@ Android, through the same MCP:
 | --- | --- |
 | `emu_list` | AVDs and which are running (adb serial) |
 | `emu_boot` / `emu_shutdown` | Start an AVD and wait for Android to boot (about 30 s), or stop it |
-| `flutter_run_android` | `flutter build apk --debug` (with optional `target`, `flavor`, `dart_defines`), then install and launch the app; boots the first AVD if none is running |
+| `flutter_run_android` | Build, install and launch the app. Use `device` with an AVD name or adb serial, or pass the AVD name in `avd` with `device` omitted. With neither, use the first running emulator or boot the first AVD. Optional build arguments are `target`, `flavor` and `dart_defines`. |
 | `emu_screenshot` | PNG of the screen |
 | `emu_install` / `emu_launch` / `emu_terminate` | Any `.apk`, by path or package name |
 | `emu_open_url` | Deep links and URLs |
@@ -45,9 +45,26 @@ Emulators run headless by default (`-no-window`): the agents see them through
 screenshots, and it needs no GPU or Qt. Set `EMU_WINDOW=1` in `docker/.env`
 and reinstall the gateway to open the emulator window instead.
 
-Paths can be the container's `/projects/...` or `/documents/...`. The MCP
-maps them to the host folders from `PROJECTS_DIR` and `DOCUMENTS_DIR`, and
-refuses any path outside them.
+The MCP maps `/projects/...` and `/documents/...` to the host folders from
+`PROJECTS_DIR` and `DOCUMENTS_DIR`. Add other mounted workspaces with
+`SIM_MCP_EXTRA_PATH_MAP` in `docker/.env`. Use comma-separated `container=host`
+pairs and run the gateway installer again. For example, with the Kingston
+drive mounted in Canvas:
+
+```dotenv
+SIM_MCP_EXTRA_PATH_MAP=/Volumes/KINGSTON/Mandalaapp=/Volumes/KINGSTON/Mandalaapp
+```
+
+### Flutter Web in the Mac browser
+
+When Flutter runs **inside the Canvas container**, start its development server
+with `flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8765`. Append
+`compose.flutter-web.yml` to the active `COMPOSE_FILE` in `docker/.env`.
+From `docker/`, run `docker compose up -d --no-deps memory flutter-web`.
+Open [the Flutter preview](http://127.0.0.1:8765/) on the Mac while the
+development server is running. Both browsers use the live preview in Canvas.
+The override publishes the memory API on host port 8766 by default. Set
+`MEMORY_API_PORT` to an available port other than 8765 to override it.
 
 ### Expert agents
 
@@ -61,6 +78,8 @@ refuses any path outside them.
   - `mobile-qa`: a mobile QA tester. It reproduces bugs and verifies fixes
     on the iPhone simulators and Android emulators: happy path, errors,
     dark mode, large text and deep links.
+  - `mobile-app-expert`: a mobile engineering profile for app architecture,
+    state ownership, defensive security, performance and adaptive layouts.
 - **Skills** for every agent, Claude Code included: `flutter-expert`,
   `ios-simulator` and `android-emulator`.
 - **Telegram**:
@@ -71,6 +90,8 @@ refuses any path outside them.
 ## Setup (once, on the Mac)
 
 1. Requirements: Xcode with the iOS simulators, and Flutter in your `PATH`.
+   Set `SIM_MCP_FLUTTER_BIN` in `docker/.env` to the absolute path to the
+   project-compatible Flutter executable to select a specific SDK.
    For Android: an Android SDK with `platform-tools`, `emulator`,
    `build-tools` and at least one AVD, plus a JDK 17+. The installer finds
    them in `ANDROID_HOME` / `JAVA_HOME` (in `docker/.env` or your shell),

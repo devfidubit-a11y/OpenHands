@@ -2,7 +2,7 @@
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   authorized,
@@ -29,19 +29,23 @@ function fakeSpawn() {
     child.stderr = new PassThrough();
     child.kill = () => child.emit("exit");
     let buffer = "";
+    let initialized = false;
     child.stdin.on("data", (chunk) => {
       buffer += chunk;
       let index;
       while ((index = buffer.indexOf("\n")) >= 0) {
         const message = JSON.parse(buffer.slice(0, index));
         buffer = buffer.slice(index + 1);
+        if (message.method === "notifications/initialized") initialized = true;
         if (message.id === undefined) continue;
-        const result =
+        const payload =
           message.method === "initialize"
-            ? { serverInfo: { name: "pencil" } }
-            : { tools: [{ name: "get_app_state" }] };
+            ? { result: { serverInfo: { name: "pencil" } } }
+            : initialized
+              ? { result: { tools: [{ name: "get_app_state" }] } }
+              : { error: { code: -32000, message: "Not initialized" } };
         child.stdout.write(
-          `${JSON.stringify({ jsonrpc: "2.0", id: message.id, result })}\n`,
+          `${JSON.stringify({ jsonrpc: "2.0", id: message.id, ...payload })}\n`,
         );
       }
     });
@@ -55,11 +59,18 @@ let close: (() => void) | null = null;
 afterEach(() => {
   close?.();
   close = null;
+  vi.useRealTimers();
 });
 
-async function start(token = "secret") {
+async function start(overrides = {}) {
   const { spawnFn, spawned } = fakeSpawn();
-  const config = { ...gatewayConfig({}), token, port: 0, timeoutMs: 2000 };
+  const config = {
+    ...gatewayConfig({}),
+    token: "secret",
+    port: 0,
+    timeoutMs: 2000,
+    ...overrides,
+  };
   const { server, sessions } = createGateway(config, { spawnFn });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   close = () => server.close();
@@ -130,6 +141,59 @@ describe("pen.dev MCP gateway", () => {
     await fetch(url, { method: "DELETE", headers });
     expect(sessions.size).toBe(0);
   });
+
+  it.each(["idle", "exited"])(
+    "reconnects an %s Pencil subprocess under the existing HTTP session",
+    async (reason) => {
+      vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+      const { url, spawned } = await start({ resumeIdle: true, idleMs: 1000 });
+      const auth = { Authorization: "Bearer secret" };
+      const init = await post(
+        url,
+        { jsonrpc: "2.0", id: 1, method: "initialize", params: {} },
+        auth,
+      );
+      const headers = {
+        ...auth,
+        "Mcp-Session-Id": init.headers.get("mcp-session-id")!,
+      };
+      await post(
+        url,
+        { jsonrpc: "2.0", method: "notifications/initialized" },
+        headers,
+      );
+      const exit = vi.fn();
+      spawned[0].on("exit", exit);
+
+      if (reason === "idle") vi.advanceTimersByTime(60_000);
+      else spawned[0].emit("exit");
+      expect(exit).toHaveBeenCalled();
+
+      const responses = await Promise.all(
+        [2, 3].map((id) =>
+          post(url, { jsonrpc: "2.0", id, method: "tools/list" }, headers),
+        ),
+      );
+      for (const response of responses) {
+        expect(response.status).toBe(200);
+        expect(response.headers.get("mcp-session-id")).toBe(
+          headers["Mcp-Session-Id"],
+        );
+        expect((await response.json()).result.tools).toContainEqual({
+          name: "get_app_state",
+        });
+      }
+      expect(spawned).toHaveLength(2);
+
+      await fetch(url, { method: "DELETE", headers });
+      const deleted = await post(
+        url,
+        { jsonrpc: "2.0", id: 4, method: "tools/list" },
+        headers,
+      );
+      expect(deleted.status).toBe(404);
+    },
+  );
 });
 
 describe("pen.dev MCP registration", () => {

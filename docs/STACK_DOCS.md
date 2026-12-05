@@ -13,34 +13,41 @@ without anyone doing anything:
    - It works without a key. With `CONTEXT7_API_KEY` in `docker/.env`, the
      rate limits are higher. `CONTEXT7_MCP=false` turns it off.
 2. **Daemon: the stack docs watcher** (`scripts/stack-docs-watcher.mjs`). It
-   runs in the container and restarts if it fails. Every 12 hours it:
-   - reads the newest stable version of each stack from its official feed;
-   - when a version changes, and on the first run, stores that release's
-     official "what's new" pages and the `llms.txt` doc index in the shared
-     memory, as type `stack-docs` with the stack tag. It replaces the
-     previous copy.
+   runs at container startup and every hour by default. It reads release
+   histories as well as the latest stable versions. On the first run it
+   records a baseline and collects the current release. Subsequent checks
+   collect each newly listed stable release, including patches on an older
+   tracked line and releases published while the container was offline.
+   - Saves release notes by version and indexes them in shared memory as
+     `stack-docs`, with both the stack and `<stack>@<version>` tags. When a
+     publisher offers a live `llms.txt` index, it captures the index with
+     the current release.
+   - Persists the release queue before downloading. A failed download or
+     indexing attempt is retried and does not prevent other releases from
+     syncing. Previous release notes remain searchable.
    - rewrites the always-on `stack-versions` note. Every agent sees it,
      whether it was started from OpenHands, Claude Code or Telegram. The
      note has the version table and the rule: read the version the project
      uses, then follow the docs for that version through Context7, not
      memory.
 
-| Stack | Version feed | What is stored when it changes |
-| --- | --- | --- |
-| Flutter / Dart | `flutter_infra_release/releases_macos.json` | Flutter what's new and release notes, Dart what's new, `llms.txt` |
-| Node.js | endoflife.date (newest LTS and current) | `CHANGELOG_V<major>.md` |
-| Next.js | npm `next` | nextjs.org/blog, `docs/llms.txt` |
-| NestJS | npm `@nestjs/core` | GitHub release notes, `docs.nestjs.com/llms.txt` |
-| Python | endoflife.date | `whatsnew/<minor>` |
-| Rust | `channel-rust-stable.toml` | `releases.html` (newest first) |
-| Go | `go.dev/dl/?mode=json` | `go.dev/doc/go<minor>` |
-| C# / .NET | .NET `releases-index.json` | .NET and C# what's new |
-| C++ | LLVM releases (GitHub) | cppreference compiler support |
-| JavaScript / TypeScript | npm `typescript`, TC39 finished proposals | TC39 finished proposals, TypeScript release notes |
-| Java | Adoptium API (newest feature release and LTS) | `openjdk.org/projects/jdk/<n>` |
+| Stack                   | Release history                                    | Notes                                                                                           |
+| ----------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Flutter                 | Flutter stable SDK archive                         | Tagged Flutter releases and docs index                                                          |
+| Dart                    | Dart stable SDK archive                            | Tagged SDK changelog and docs index                                                             |
+| Node.js                 | `nodejs.org/dist/index.json`                       | Version-specific release posts                                                                  |
+| Next.js / NestJS        | npm package history                                | Tagged releases and docs index                                                                  |
+| Python                  | `python.org/downloads/`                            | Version-specific Python release pages                                                           |
+| Rust                    | Stable `RELEASES.md`                               | Changelog at each Rust tag                                                                      |
+| Go                      | `go.dev/doc/devel/release`                         | Individual release entries                                                                      |
+| C# / .NET               | .NET release metadata                              | Release notes for active and maintenance channels                                               |
+| C++                     | LLVM/Clang Atom feed and paginated release history | Tagged LLVM/Clang compiler releases. See the engineering catalog for the ISO language standard. |
+| JavaScript / TypeScript | npm TypeScript package history                     | Tagged TypeScript releases. The current note also reports the ECMAScript edition.               |
+| Java                    | Adoptium GA history                                | Temurin releases for the current feature and LTS lines listed by Adoptium                       |
 
-If a feed fails, the last known version stays; one outage never empties the
-table.
+If a feed fails, the last known version stays. Recovery can cover only releases
+still listed by the publisher. Architecture and UX/UI references are consulted
+directly from their publisher through the engineering catalog.
 
 ## Use it
 
@@ -49,19 +56,29 @@ table.
   example: "flutter 3.50 release notes".
 - **Telegram**: `/versiones` shows the current versions and the recent
   changes.
+- **OpenHands**: `/engineering-docs` opens the workflow and [source catalog](../skills/engineering-docs/references/sources.md).
+  It covers the project version, official references, software architecture
+  and patterns, components, senior frontend, DevOps, and responsive,
+  accessible UX/UI. Language and topic keywords also surface the workflow
+  automatically in new conversations.
+- **Ponytail**: `/ponytail` applies the upstream coding skill for a small,
+  complete change. The [bundled skill](../skills/ponytail/SKILL.md) comes from
+  [Ponytail revision `ebd8654`](https://github.com/dietrichgebert/ponytail/blob/ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10/skills/ponytail/SKILL.md),
+  with an OpenHands command trigger added. The bundle contains the skill and its MIT license.
 
 ## Settings (`docker/.env`)
 
-| Variable | Default | |
-| --- | --- | --- |
-| `STACK_DOCS_WATCH` | `true` | `false` turns the daemon off |
-| `STACK_DOCS_INTERVAL_H` | `12` | Hours between checks (minimum 1) |
-| `STACK_DOCS_STACKS` | all | Comma list: `flutter,node,nextjs,nestjs,python,rust,go,csharp,cpp,javascript,java` |
-| `STACK_DOCS_INGEST` | `true` | `false` skips the release notes and keeps only the note |
-| `STACK_DOCS_ALWAYS_ON` | `true` | `false` skips the always-on note |
+| Variable                | Default |                                                                                         |
+| ----------------------- | ------- | --------------------------------------------------------------------------------------- |
+| `STACK_DOCS_WATCH`      | `true`  | `false` turns the daemon off                                                            |
+| `STACK_DOCS_INTERVAL_H` | `1`     | Hours between checks (minimum 1)                                                        |
+| `STACK_DOCS_STACKS`     | all     | Comma list: `flutter,dart,node,nextjs,nestjs,python,rust,go,csharp,cpp,javascript,java` |
+| `STACK_DOCS_INGEST`     | `true`  | `false` keeps the local release archive and skips Qdrant indexing                       |
+| `STACK_DOCS_ALWAYS_ON`  | `true`  | `false` skips the always-on note                                                        |
 
-State: `~/.openhands/agent-canvas/stack-docs-state.json` (versions, what has
-been stored, and the last 50 changes).
+The persistent state directory contains `stack-docs-state.json` (last check,
+seen releases and pending work) and `stack-docs-releases/<stack>/<version>.json`
+(release documents and their sources).
 
 The daemon never upgrades your toolchains or your projects' dependencies.
 Agents suggest an upgrade as a separate change.

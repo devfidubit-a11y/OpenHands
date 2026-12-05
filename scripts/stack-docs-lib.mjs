@@ -40,6 +40,25 @@ export const STACKS = {
       };
     },
   },
+  dart: {
+    label: "Dart SDK",
+    llms: ["https://dart.dev/llms.txt"],
+    async latest(get) {
+      const { version, date } = await json(
+        get,
+        "https://storage.googleapis.com/dart-archive/channels/stable/release/latest/VERSION",
+      );
+      if (!/^\d+\.\d+\.\d+$/.test(version))
+        throw new Error("no stable Dart release");
+      return {
+        version,
+        released: date,
+        docs: [
+          `https://raw.githubusercontent.com/dart-lang/sdk/${version}/CHANGELOG.md`,
+        ],
+      };
+    },
+  },
   node: {
     label: "Node.js",
     llms: [],
@@ -171,17 +190,24 @@ export const STACKS = {
     label: "C++ (LLVM/Clang)",
     llms: [],
     async latest(get) {
-      const data = await json(
-        get,
-        "https://api.github.com/repos/llvm/llvm-project/releases/latest",
+      const atom = await get(
+        "https://github.com/llvm/llvm-project/releases.atom",
       );
-      const version = String(data.tag_name ?? "").replace(/^llvmorg-/, "");
-      if (!/^\d+\./.test(version)) throw new Error("no llvm release");
+      const entry = [...atom.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].find(
+        ([, text]) => /<id>[^<]*\/llvmorg-\d+\.\d+\.\d+<\/id>/.test(text),
+      )?.[1];
+      const version = /<id>[^<]*\/llvmorg-(\d+\.\d+\.\d+)<\/id>/.exec(
+        entry ?? "",
+      )?.[1];
+      if (!version) throw new Error("no stable LLVM release");
       return {
         version,
-        detail: "Clang/LLVM; compiler support per standard in cppreference",
-        released: data.published_at?.slice(0, 10),
-        docs: ["https://en.cppreference.com/w/cpp/compiler_support"],
+        detail:
+          "Clang/LLVM release; the ISO C++ standard has a separate version",
+        released: /<updated>(\d{4}-\d{2}-\d{2})/.exec(entry)?.[1],
+        docs: [
+          `https://github.com/llvm/llvm-project/releases/tag/llvmorg-${version}`,
+        ],
       };
     },
   },
@@ -290,7 +316,7 @@ export function buildStackNote(
   { checkedAt = new Date(), context7 = true } = {},
 ) {
   return [
-    `Checked ${checkedAt.toISOString().slice(0, 16).replace("T", " ")} UTC by the stack docs watcher; it updates itself every day.`,
+    `Checked ${checkedAt.toISOString().slice(0, 16).replace("T", " ")} UTC by the stack docs watcher.`,
     "",
     formatVersionsTable(versions),
     "",
@@ -314,7 +340,7 @@ export function clipDocs(text, max = 40_000) {
 export function formatVersionsMessage(state) {
   const versions = state?.versions ?? {};
   if (Object.keys(versions).length === 0)
-    return "Aún no tengo versiones; el vigilante de docs las revisa al arrancar y cada día.";
+    return "Aún no tengo versiones; el monitor de documentación las revisa al arrancar y periódicamente.";
   const lines = STACK_KEYS.filter((key) => versions[key]).map((key) => {
     const v = versions[key];
     return `• ${STACKS[key].label}: ${v.version}${v.detail ? ` (${v.detail})` : ""}`;

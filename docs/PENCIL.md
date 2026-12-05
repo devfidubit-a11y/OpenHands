@@ -46,6 +46,13 @@ through `host.docker.internal`), and requires a bearer token.
 Keep the Pen app open while agents use it. If it's closed, the tools fail and
 agents report it and carry on without Pencil.
 
+The gateway stops idle Pencil subprocesses after an hour and starts a new one
+when the conversation uses Pencil again. This preserves the conversation's
+HTTP session across idle periods. A full gateway restart requires OpenHands to
+establish a new MCP connection. If an existing conversation reports `Session
+not found` after a gateway update, restart the local Canvas service and reopen
+the same conversation from history.
+
 ## Use
 
 ```

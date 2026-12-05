@@ -52,6 +52,22 @@ Agents write their files to `PROJECTS_DIR` (`./projects` by default), mounted
 at `/projects`. Each Canvas conversation gets its own subfolder, named after the
 conversation id. Back this folder up together with the volumes.
 
+### Use the Kingston drive on macOS
+
+From a local repository checkout, connect the drive at `/Volumes/KINGSTON`
+and make sure Docker Desktop can access it. Add this line to `docker/.env`:
+
+```dotenv
+COMPOSE_FILE=compose.yml:compose.kingston.yml
+```
+
+Run `docker compose up -d` from `docker/` so Compose reads both files. The
+override mounts the drive read/write at `/Volumes/KINGSTON` in Canvas and in
+its private Docker engine when the `docker` profile is enabled.
+
+In Canvas, open the workspace picker, browse to `/Volumes/KINGSTON`, and add
+it as a workspace parent. Its immediate subfolders will appear in the picker.
+
 ## 3. Start it
 
 ```bash
