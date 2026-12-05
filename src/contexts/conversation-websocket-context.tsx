@@ -121,6 +121,7 @@ interface ConversationWebSocketContextType {
   connectionState: WebSocketConnectionState;
   recoveryState: ConnectionRecoveryState;
   recoveryConversationId?: string;
+  messageConversationId?: string;
   /**
    * The main connection's own state, unmerged with the planning connection —
    * see `useMainWebSocketStatus`.
@@ -1754,12 +1755,16 @@ export function ConversationWebSocketProvider({
     activeMode === "plan" && planningAgentWsUrl
       ? planningConnectionError.state
       : mainConnectionError.state;
+  const messageConversationId =
+    (activeMode === "plan" ? planningConversationId : conversationId) ??
+    undefined;
 
   const contextValue = useMemo(
     () => ({
       connectionState,
       recoveryState,
       recoveryConversationId,
+      messageConversationId,
       mainConnectionState,
       sendMessage,
       isLoadingHistory,
@@ -1772,6 +1777,7 @@ export function ConversationWebSocketProvider({
       connectionState,
       recoveryState,
       recoveryConversationId,
+      messageConversationId,
       mainConnectionState,
       planningConnectionState,
       sendMessage,

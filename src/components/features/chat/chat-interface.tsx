@@ -40,6 +40,8 @@ import { WorkspaceFilesForChatProvider } from "./chat-markdown-path-code";
 import { ChatSuggestions } from "./chat-suggestions";
 import { ScrollProvider } from "#/context/scroll-context";
 import { useSendMessage } from "#/hooks/use-send-message";
+import { usePromptQueue } from "#/hooks/query/use-prompt-queue";
+import { PromptQueue } from "./prompt-queue";
 import { useAgentState } from "#/hooks/use-agent-state";
 import { useIsArchivedConversation } from "#/hooks/use-is-archived-conversation";
 import { useHandleBuildPlanClick } from "#/hooks/use-handle-build-plan-click";
@@ -75,6 +77,7 @@ import { getStatusColor, getStatusText, cn } from "#/utils/utils";
 import { useNewConversationCommand } from "#/hooks/mutation/use-new-conversation-command";
 import { useOptionalConversationId } from "#/hooks/use-conversation-id";
 import {
+  clearConfirmedConversationDraft,
   getConversationDraftRevision,
   setConversationState,
 } from "#/utils/conversation-local-storage";
@@ -156,6 +159,9 @@ export function ChatInterface({
   );
   const markPendingMessageError = useOptimisticUserMessageStore(
     (state) => state.markPendingMessageError,
+  );
+  const removePendingMessage = useOptimisticUserMessageStore(
+    (state) => state.removePendingMessage,
   );
   const pendingMessages = useOptimisticUserMessageStore(
     (state) => state.pendingMessages,
@@ -268,6 +274,9 @@ export function ChatInterface({
   ]);
 
   const { conversationId } = useOptionalConversationId();
+  const messageConversationId = conversationWebSocket?.messageConversationId;
+  const promptQueue = usePromptQueue(messageConversationId ?? undefined);
+  const sendsInProgress = React.useRef(new Map<string, Promise<void>>());
 
   // The live goal banner renders in the scroll stream but advances via store
   // updates (in-progress goal events are filtered out of `renderableEvents`),
@@ -563,91 +572,123 @@ export function ChatInterface({
     const draftRevision = conversationId
       ? getConversationDraftRevision(conversationId)
       : undefined;
-
-    // Create mutable copies of the arrays
-    const images = [...originalImages];
-    const files = [...originalFiles];
-    if (totalEvents === 0) {
-      trackInitialQuerySubmitted({
-        entryPoint: "direct",
-        queryCharacterLength: content.length,
+    const submitToQueue = promptQueue.submit;
+    let releaseSend: (() => void) | undefined;
+    if (messageConversationId && submitToQueue) {
+      const previous = sendsInProgress.current.get(messageConversationId);
+      let finish: () => void = () => undefined;
+      const current = new Promise<void>((resolve) => {
+        finish = resolve;
       });
-    } else {
-      trackUserMessageSent({
-        sessionMessageCount: totalEvents,
-        currentMessageLength: content.length,
-      });
+      sendsInProgress.current.set(messageConversationId, current);
+      releaseSend = () => {
+        finish();
+        if (sendsInProgress.current.get(messageConversationId) === current) {
+          sendsInProgress.current.delete(messageConversationId);
+        }
+      };
+      if (previous) await previous;
     }
-
-    // Validate file sizes before any processing
-    const allFiles = [...images, ...files];
-    const validation = validateFiles(allFiles);
-
-    if (!validation.isValid) {
-      displayErrorToast(`Error: ${validation.errorMessage}`);
-      return; // Stop processing if validation fails
-    }
-
-    const promises = images.map((image) => convertImageToBase64(image));
-    const imageUrls = await Promise.all(promises);
-
-    const timestamp = new Date().toISOString();
-
-    const { skipped_files: skippedFiles, uploaded_files: uploadedFiles } =
-      files.length > 0
-        ? await uploadFiles({ conversationId: conversationId!, files })
-        : { skipped_files: [], uploaded_files: [] };
-
-    if (skippedFiles.length && errorCode === STARTUP_UPLOAD_ERROR_CODE) {
-      const composer = useConversationStore.getState();
-      composer.addImages(originalImages);
-      composer.addFiles(originalFiles);
-      composer.setMessageToSend(content, "conversation");
-      return;
-    }
-    skippedFiles.forEach((f) => displayErrorToast(f.reason));
-
-    const filePrompt = `${t(I18nKey.CHAT_INTERFACE$AUGMENTED_PROMPT_FILES_TITLE)}: ${uploadedFiles.join("\n\n")}`;
-    const prompt =
-      uploadedFiles.length > 0 ? `${content}\n\n${filePrompt}` : content;
-
-    // Enqueue the message into the local pending queue with status "sending"
-    // so the user immediately sees it in the chat with a faded treatment. The
-    // entry is removed when the WebSocket echoes back the corresponding
-    // `UserMessageEvent`. If the API call to send the message fails, the entry
-    // is flipped to "error" with a retry link.
-    const pendingId = enqueuePendingMessage({
-      conversationId: conversationId!,
-      // `text` is what the user sees in the bubble; `content` is what we
-      // actually hand to the server (the prompt may include an appended
-      // "Files uploaded: …" block) and is what the echo will be matched
-      // against. They're different when there are file attachments.
-      text: content,
-      content: prompt,
-      draftRevision,
-      imageUrls,
-      fileUrls: uploadedFiles,
-      timestamp,
-    });
-    // Submitting a new prompt should always pull the chat back to the
-    // latest message even if the user had scrolled up. This also re-arms
-    // autoScroll so the streamed agent reply auto-follows.
-    scrollDomToBottom();
-    setMessageToSend("");
 
     try {
-      await send(
-        createChatMessage(prompt, imageUrls, uploadedFiles, timestamp),
-      );
-      const errors = useErrorMessageStore.getState();
-      if (errors.errorCode === STARTUP_UPLOAD_ERROR_CODE)
-        errors.removeErrorMessage();
-    } catch (sendError) {
-      const sendErrorMessage =
-        sendError instanceof Error
-          ? sendError.message
-          : t(I18nKey.CHAT_INTERFACE$FAILED_TO_SEND_MESSAGE);
-      markPendingMessageError(pendingId, sendErrorMessage);
+      // Create mutable copies of the arrays
+      const images = [...originalImages];
+      const files = [...originalFiles];
+      if (totalEvents === 0) {
+        trackInitialQuerySubmitted({
+          entryPoint: "direct",
+          queryCharacterLength: content.length,
+        });
+      } else {
+        trackUserMessageSent({
+          sessionMessageCount: totalEvents,
+          currentMessageLength: content.length,
+        });
+      }
+
+      // Validate file sizes before any processing
+      const allFiles = [...images, ...files];
+      const validation = validateFiles(allFiles);
+
+      if (!validation.isValid) {
+        displayErrorToast(`Error: ${validation.errorMessage}`);
+        return; // Stop processing if validation fails
+      }
+
+      const promises = images.map((image) => convertImageToBase64(image));
+      const imageUrls = await Promise.all(promises);
+
+      const timestamp = new Date().toISOString();
+
+      const { skipped_files: skippedFiles, uploaded_files: uploadedFiles } =
+        files.length > 0
+          ? await uploadFiles({ conversationId: conversationId!, files })
+          : { skipped_files: [], uploaded_files: [] };
+
+      if (skippedFiles.length && errorCode === STARTUP_UPLOAD_ERROR_CODE) {
+        const composer = useConversationStore.getState();
+        composer.addImages(originalImages);
+        composer.addFiles(originalFiles);
+        composer.setMessageToSend(content, "conversation");
+        return;
+      }
+      skippedFiles.forEach((f) => displayErrorToast(f.reason));
+
+      const filePrompt = `${t(I18nKey.CHAT_INTERFACE$AUGMENTED_PROMPT_FILES_TITLE)}: ${uploadedFiles.join("\n\n")}`;
+      const prompt =
+        uploadedFiles.length > 0 ? `${content}\n\n${filePrompt}` : content;
+
+      // Enqueue the message into the local pending queue with status "sending"
+      // so the user immediately sees it in the chat with a faded treatment. The
+      // entry is removed when the WebSocket echoes back the corresponding
+      // `UserMessageEvent`. If the API call to send the message fails, the entry
+      // is flipped to "error" with a retry link.
+      const pendingId = enqueuePendingMessage({
+        conversationId: conversationId!,
+        // `text` is what the user sees in the bubble; `content` is what we
+        // actually hand to the server (the prompt may include an appended
+        // "Files uploaded: …" block) and is what the echo will be matched
+        // against. They're different when there are file attachments.
+        text: content,
+        content: prompt,
+        draftRevision,
+        imageUrls,
+        fileUrls: uploadedFiles,
+        timestamp,
+      });
+      // Submitting a new prompt should always pull the chat back to the
+      // latest message even if the user had scrolled up. This also re-arms
+      // autoScroll so the streamed agent reply auto-follows.
+      scrollDomToBottom();
+      setMessageToSend("");
+
+      try {
+        if (submitToQueue) {
+          await submitToQueue(prompt, imageUrls);
+          removePendingMessage(pendingId);
+          if (conversationId) {
+            clearConfirmedConversationDraft(conversationId, {
+              text: content,
+              draftRevision,
+            });
+          }
+        } else {
+          await send(
+            createChatMessage(prompt, imageUrls, uploadedFiles, timestamp),
+          );
+        }
+        const errors = useErrorMessageStore.getState();
+        if (errors.errorCode === STARTUP_UPLOAD_ERROR_CODE)
+          errors.removeErrorMessage();
+      } catch (sendError) {
+        const sendErrorMessage =
+          sendError instanceof Error
+            ? sendError.message
+            : t(I18nKey.CHAT_INTERFACE$FAILED_TO_SEND_MESSAGE);
+        markPendingMessageError(pendingId, sendErrorMessage);
+      }
+    } finally {
+      releaseSend?.();
     }
   };
 
@@ -790,6 +831,15 @@ export function ChatInterface({
         enabled={isComposerDocked}
         minimal={isMinimalComposer}
       >
+        {promptQueue.prompts && (
+          <PromptQueue
+            key={messageConversationId}
+            prompts={promptQueue.prompts}
+            onEdit={(id, action) => promptQueue.edit.mutate({ id, action })}
+            isUpdating={promptQueue.edit.isPending}
+            hasError={promptQueue.edit.isError}
+          />
+        )}
         <InteractiveChatBox
           onSubmit={(content, images, files) => {
             if (isComposerDocked) onDockedComposerSubmit?.();

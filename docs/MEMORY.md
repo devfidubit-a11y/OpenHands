@@ -49,9 +49,14 @@ The server recovers those prompts in submission order after a restart. A user
 pause or pending confirmation still requires user input. Back up the OpenHands
 state volume to retain pending prompts.
 
-When using that server build, enable the queue indicator in Canvas with
-`VITE_USER_PROMPT_QUEUE=true` when building the frontend. For Docker, pass
-`--build-arg VITE_USER_PROMPT_QUEUE=true` to the build.
+For Docker, set `OH_USER_PROMPT_QUEUE=true` in `docker/.env`. If the queue
+build is installed as a Python package alongside the bundled executable,
+also set `OH_AGENT_SERVER_USE_PYTHON=true`. On Agent
+Server builds with queue management, Canvas reads the waiting messages from
+the selected local conversation. Send with Cmd or Ctrl + Enter or the send
+button. The queue above the composer lets you reorder or remove waiting
+messages. A message already being processed can be interrupted with the
+conversation's Stop control.
 
 Back up memory with the other volumes:
 

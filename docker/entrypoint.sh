@@ -658,7 +658,11 @@ trap 'exit 0' SIGINT SIGTERM
 # ── 1. Start Agent Server ────────────────────────────────────────────────────
 log "Starting agent-server on port $AGENT_SERVER_PORT..."
 
-if command -v openhands-agent-server >/dev/null 2>&1; then
+if [ "${OH_AGENT_SERVER_USE_PYTHON:-false}" = "true" ]; then
+  # Local SDK builds install the Python package separately from the bundled binary.
+  python -m openhands.agent_server --port "$AGENT_SERVER_PORT" \
+    --import-modules "$AGENT_SERVER_IMPORT_MODULES" &
+elif command -v openhands-agent-server >/dev/null 2>&1; then
   # Binary build (production image)
   openhands-agent-server --port "$AGENT_SERVER_PORT" \
     --import-modules "$AGENT_SERVER_IMPORT_MODULES" &
