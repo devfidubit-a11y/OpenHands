@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   buildConversationNote,
+  completedTurns,
   findGitRepos,
   inferWhere,
   keepGraphifyLocal,
@@ -41,10 +42,43 @@ describe("needsSummary", () => {
     expect(needsSummary(conversation, { updatedAt: "older" })).toBe(true);
   });
 
-  it("skips conversations that are still working", () => {
+  it("checks running conversations for earlier turns that completed between polls", () => {
     expect(
       needsSummary({ ...conversation, execution_status: "running" }, undefined),
-    ).toBe(false);
+    ).toBe(true);
+  });
+});
+
+describe("completedTurns", () => {
+  it("matches each finished response to its own prompt and skips the active turn", () => {
+    const message = (source, text) => ({
+      kind: "MessageEvent",
+      source,
+      llm_message: { content: [{ text }] },
+    });
+    const finish = (id) => ({
+      id,
+      timestamp: "2026-12-04T15:00:00Z",
+      kind: "ConversationStateUpdateEvent",
+      key: "execution_status",
+      value: "finished",
+    });
+
+    const turns = completedTurns([
+      message("user", "first"),
+      message("agent", "working"),
+      { kind: "ActionEvent", tool_name: "finish", action: { message: "done" } },
+      finish("finish-1"),
+      message("user", "second"),
+      message("agent", "done"),
+      finish("finish-2"),
+      message("user", "third"),
+      message("agent", "working"),
+    ]);
+    expect(turns).toMatchObject([
+      { id: "finish-1", prompt: "first", response: "done" },
+      { id: "finish-2", prompt: "second", response: "done" },
+    ]);
   });
 });
 

@@ -19,7 +19,15 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-export const SUMMARIZABLE_STATUSES = new Set(["finished", "idle", "paused"]);
+export const SUMMARIZABLE_STATUSES = new Set([
+  "finished",
+  "idle",
+  "paused",
+  "running",
+  "waiting_for_confirmation",
+  "error",
+  "stuck",
+]);
 
 export function shortHash(text) {
   return createHash("sha256").update(String(text)).digest("hex").slice(0, 16);
@@ -38,6 +46,44 @@ export function messageText(event) {
   if (!Array.isArray(content)) return "";
   const part = content.find((c) => typeof c?.text === "string" && c.text);
   return part ? part.text : "";
+}
+
+/** Extract individual finished turns from chronological, durable events. */
+export function completedTurns(events, after = null) {
+  const turns = [];
+  let prompt = null;
+  let response = "";
+  let finishResponse = "";
+
+  for (const event of events) {
+    if (event.kind === "MessageEvent" && event.source === "user") {
+      prompt = event;
+      response = "";
+      finishResponse = "";
+    } else if (event.kind === "MessageEvent" && event.source === "agent") {
+      response = messageText(event) || response;
+    } else if (event.kind === "ActionEvent" && event.tool_name === "finish") {
+      finishResponse = event.action?.message?.trim() ?? "";
+    } else if (
+      event.kind === "ConversationStateUpdateEvent" &&
+      event.key === "execution_status" &&
+      event.value === "finished"
+    ) {
+      if (
+        prompt &&
+        (!after || Date.parse(event.timestamp) > Date.parse(after))
+      ) {
+        turns.push({
+          id: event.id,
+          timestamp: event.timestamp,
+          prompt: messageText(prompt),
+          response: finishResponse || response,
+        });
+      }
+      prompt = null;
+    }
+  }
+  return turns;
 }
 
 function tagsOf(conversation) {
@@ -101,6 +147,7 @@ export function buildConversationNote({
   conversation,
   firstUserText,
   finalResponse,
+  turnId,
 }) {
   const tags = tagsOf(conversation);
   const workingDir = conversation?.workspace?.working_dir ?? "";
@@ -122,6 +169,7 @@ export function buildConversationNote({
       type: "conversation-summary",
       source: "auto",
       conversation_id: conversation.id,
+      ...(turnId ? { turn_id: turnId } : {}),
       ...(tags.acpserver ? { agent: tags.acpserver } : {}),
       ...(workingDir
         ? { working_dir: workingDir, folder: workingDir, workspace }

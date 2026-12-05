@@ -53,15 +53,14 @@ import {
 import { buildMemoryMcpServer } from "./register-memory-mcp.mjs";
 import {
   buildConversationNote,
+  completedTurns,
   findGitRepos,
   inferWhere,
   keepGraphifyLocal,
   loadState,
   McpStdioClient,
-  messageText,
   needsSummary,
   saveState,
-  shortHash,
   snapshotRepoFiles,
 } from "./memory-watcher-lib.mjs";
 
@@ -116,36 +115,70 @@ async function memoryClient() {
 
 async function summarize(conversation) {
   const id = conversation.id;
-  const final = await api(
-    `/api/conversations/${encodeURIComponent(id)}/agent_final_response`,
-  );
-  const finalResponse = final?.response?.trim() ?? "";
-  const entry = state.conversations[id];
-  const hash = shortHash(finalResponse);
-  if (!finalResponse || entry?.hash === hash) {
-    state.conversations[id] = { ...entry, updatedAt: conversation.updated_at };
-    return false;
-  }
-  let firstUserText = entry?.task ?? "";
-  if (!firstUserText) {
-    const events = await api(
-      `/api/conversations/${encodeURIComponent(id)}/events/search?source=user&limit=1`,
+  const entry = (state.conversations[id] ??= {});
+  const previousTime = entry.lastFinishId ? null : entry.updatedAt;
+  const collected = [];
+  let pageId;
+  let reachedKnownEvent = false;
+  do {
+    const params = new URLSearchParams({
+      limit: "100",
+      sort_order: "TIMESTAMP_DESC",
+    });
+    if (pageId) params.set("page_id", pageId);
+    const page = await api(
+      `/api/conversations/${encodeURIComponent(id)}/events/search?${params}`,
     );
-    firstUserText = messageText(events?.items?.[0]);
+    for (const event of page.items ?? []) {
+      if (event.id === entry.lastFinishId) {
+        reachedKnownEvent = true;
+        break;
+      }
+      collected.push(event);
+      if (
+        previousTime &&
+        event.kind === "MessageEvent" &&
+        event.source === "user" &&
+        Date.parse(event.timestamp) <= Date.parse(previousTime)
+      ) {
+        reachedKnownEvent = true;
+        break;
+      }
+    }
+    pageId = page.next_page_id;
+  } while (pageId && !reachedKnownEvent);
+
+  let stored = 0;
+  for (const turn of completedTurns(collected.reverse(), previousTime)) {
+    if (turn.response) {
+      const filter = {
+        must: [
+          { key: "metadata.conversation_id", match: { value: id } },
+          { key: "metadata.turn_id", match: { value: turn.id } },
+        ],
+      };
+      if (!(await rest.count(filter))) {
+        const client = await memoryClient();
+        await client.callTool(
+          "qdrant-store",
+          buildConversationNote({
+            conversation: {
+              ...conversation,
+              execution_status: "finished",
+              updated_at: turn.timestamp,
+            },
+            firstUserText: turn.prompt,
+            finalResponse: turn.response,
+            turnId: turn.id,
+          }),
+        );
+        stored++;
+      }
+    }
+    entry.lastFinishId = turn.id;
   }
-  const note = buildConversationNote({
-    conversation,
-    firstUserText,
-    finalResponse,
-  });
-  const client = await memoryClient();
-  await client.callTool("qdrant-store", note);
-  state.conversations[id] = {
-    updatedAt: conversation.updated_at,
-    hash,
-    task: firstUserText.slice(0, 600),
-  };
-  return true;
+  entry.updatedAt = conversation.updated_at;
+  return stored;
 }
 
 async function pollConversations() {
@@ -169,7 +202,7 @@ async function pollConversations() {
   let stored = 0;
   for (const c of candidates) {
     try {
-      if (await summarize(c)) stored++;
+      stored += await summarize(c);
     } catch (err) {
       log(`summary for ${c.id} failed: ${err.message}`);
       if (!mcp?.running) mcp = null;

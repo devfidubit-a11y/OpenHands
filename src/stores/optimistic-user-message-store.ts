@@ -1,10 +1,21 @@
 import { create } from "zustand";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { useEventStore } from "#/stores/use-event-store";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { parseDateAsUTC } from "#/utils/format-time-delta";
 import { matchesPendingConversationId } from "#/utils/pending-task-message-link";
 import type { BaseEvent } from "#/types/agent-server/core/base/event";
 
 export type PendingUserMessageStatus = "sending" | "error";
+
+export function isWaitingForPromptQueue(status: ExecutionStatus | undefined) {
+  return (
+    import.meta.env.VITE_USER_PROMPT_QUEUE === "true" &&
+    status !== undefined &&
+    status !== ExecutionStatus.IDLE &&
+    status !== ExecutionStatus.FINISHED
+  );
+}
 
 /**
  * How long a pending message is allowed to stay in "sending" state before we
@@ -163,6 +174,14 @@ const scheduleSendTimeout = (
   setTimeout(() => {
     const current = get().pendingMessages.find((m) => m.id === id);
     if (current === attempt && current?.status === "sending") {
+      const executionStatus =
+        useConversationStateStore.getState().executionStatusByConversation[
+          current.conversationId
+        ];
+      if (isWaitingForPromptQueue(executionStatus)) {
+        scheduleSendTimeout(get, id);
+        return;
+      }
       get().markPendingMessageError(id, "Send timed out");
     }
   }, PENDING_MESSAGE_TIMEOUT_MS);

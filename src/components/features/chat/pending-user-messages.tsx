@@ -1,7 +1,11 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
-import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
+import {
+  isWaitingForPromptQueue,
+  useOptimisticUserMessageStore,
+} from "#/stores/optimistic-user-message-store";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { useConversationStore } from "#/stores/conversation-store";
 import { useSendMessage } from "#/hooks/use-send-message";
 import { createChatMessage } from "#/services/chat-service";
@@ -32,6 +36,13 @@ export function PendingUserMessages({
 } = {}) {
   const { t } = useTranslation("openhands");
   const { conversationId } = useOptionalConversationId();
+  const waitingForTurn = useConversationStateStore((state) =>
+    isWaitingForPromptQueue(
+      conversationId
+        ? state.executionStatusByConversation[conversationId]
+        : undefined,
+    ),
+  );
   const pendingMessages = useOptimisticUserMessageStore(
     (state) => state.pendingMessages,
   );
@@ -123,7 +134,11 @@ export function PendingUserMessages({
             pendingStatus={
               conversationId?.startsWith("task-") ? undefined : message.status
             }
-            pendingLabel={pendingLabel}
+            pendingLabel={
+              waitingForTurn
+                ? t(I18nKey.CHAT_INTERFACE$MESSAGE_QUEUED)
+                : pendingLabel
+            }
             showPendingStatus={showPendingStatus}
             onRetry={
               message.status === "error"
@@ -136,7 +151,7 @@ export function PendingUserMessages({
                 : undefined
             }
             onStop={
-              message.status === "sending"
+              message.status === "sending" && !waitingForTurn
                 ? () => handleStop(message.id, message.text)
                 : undefined
             }

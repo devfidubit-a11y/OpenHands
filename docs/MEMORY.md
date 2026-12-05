@@ -33,14 +33,25 @@ The `qdrant-memory` skill tells agents when to recall and what to store.
 ### Automatic conversation summaries
 
 Besides what agents save themselves, a watcher in the container stores one
-note per finished conversation turn: the title, the original task, the agent's
+note per finished conversation turn: the title, the prompt for that turn, the agent's
 final answer (shortened), and the working directory. Notes are tagged
 `type: conversation-summary` and `source: auto`. A conversation that continues
-gets a new note after each finished turn whose answer changed.
+gets a new note for each finished turn, including turns that finish between
+polls or produce the same answer. Running turns are not stored as outcomes.
 
 On the first start it summarizes the 20 most recent conversations
 (`MEMORY_SUMMARY_BACKFILL`) and skips older ones. Turn it off with
 `MEMORY_AUTO_SUMMARY=false`.
+
+With an Agent Server build that supports `OH_USER_PROMPT_QUEUE=true`, each
+conversation keeps its pending prompts in its persisted conversation directory.
+The server recovers those prompts in submission order after a restart. A user
+pause or pending confirmation still requires user input. Back up the OpenHands
+state volume to retain pending prompts.
+
+When using that server build, enable the queue indicator in Canvas with
+`VITE_USER_PROMPT_QUEUE=true` when building the frontend. For Docker, pass
+`--build-arg VITE_USER_PROMPT_QUEUE=true` to the build.
 
 Back up memory with the other volumes:
 

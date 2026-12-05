@@ -9,6 +9,8 @@ import {
 } from "#/utils/pending-task-message-link";
 
 import { useEventStore } from "#/stores/use-event-store";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 
 const CONVO = "conv-a";
 
@@ -422,6 +424,32 @@ describe("optimistic-user-message-store", () => {
     expect(entry.id).toBe(id);
     expect(entry.status).toBe("error");
     expect(entry.errorMessage).toBe("Send timed out");
+  });
+
+  it("keeps an accepted queue entry pending while its conversation is busy", () => {
+    vi.stubEnv("VITE_USER_PROMPT_QUEUE", "true");
+    const status = useConversationStateStore.getState();
+    try {
+      status.setExecutionStatus(CONVO, ExecutionStatus.RUNNING);
+      useOptimisticUserMessageStore.getState().enqueuePendingMessage({
+        conversationId: CONVO,
+        text: "next prompt",
+      });
+
+      vi.advanceTimersByTime(PENDING_MESSAGE_TIMEOUT_MS * 2);
+      expect(
+        useOptimisticUserMessageStore.getState().pendingMessages[0].status,
+      ).toBe("sending");
+
+      status.setExecutionStatus(CONVO, ExecutionStatus.FINISHED);
+      vi.advanceTimersByTime(PENDING_MESSAGE_TIMEOUT_MS);
+      expect(
+        useOptimisticUserMessageStore.getState().pendingMessages[0].status,
+      ).toBe("error");
+    } finally {
+      vi.unstubAllEnvs();
+      status.reset();
+    }
   });
 
   it("gives each retry a fresh bounded delivery window", () => {

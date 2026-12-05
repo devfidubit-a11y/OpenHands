@@ -8153,6 +8153,24 @@
     "ca": "Enviant...",
     "id": "Mengirim..."
   },
+  "CHAT_INTERFACE$MESSAGE_QUEUED": {
+    "en": "Waiting for the current turn to finish",
+    "ja": "現在のターンが終わるまで待機中",
+    "zh-CN": "等待当前轮次结束",
+    "zh-TW": "等待目前的回合結束",
+    "ko-KR": "현재 작업이 끝날 때까지 대기 중",
+    "no": "Venter på at den aktive runden blir ferdig",
+    "it": "In attesa che finisca il turno in corso",
+    "pt": "A aguardar a conclusão do turno atual",
+    "es": "En cola hasta que termine el turno actual",
+    "ar": "في قائمة الانتظار حتى انتهاء الدور الحالي",
+    "fr": "En attente de la fin du tour en cours",
+    "tr": "Geçerli turun bitmesi bekleniyor",
+    "de": "Wartet auf den Abschluss des aktuellen Durchlaufs",
+    "uk": "Очікує завершення поточного ходу",
+    "ca": "En cua fins que acabi el torn actual",
+    "id": "Menunggu giliran saat ini selesai"
+  },
   "CHAT_INTERFACE$MESSAGE_SEND_FAILED": {
     "en": "Failed to send",
     "ja": "送信に失敗しました",
