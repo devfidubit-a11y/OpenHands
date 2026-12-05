@@ -88,7 +88,8 @@ export function ConversationConfirmationButtons() {
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat) return;
+      // A focused composer can consume the same shortcut to queue a message.
+      if (event.defaultPrevented || event.isComposing || event.repeat) return;
       // Cancel: Shift+Cmd+Backspace (Mac) or Shift+Ctrl+Backspace (Windows/Linux)
       handleCancelShortcut(event);
       // Continue: Cmd+Enter (Mac) or Ctrl+Enter (Windows/Linux)

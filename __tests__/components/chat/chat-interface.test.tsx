@@ -30,6 +30,7 @@ import {
 } from "#/types/agent-server/core";
 import { useEventStore } from "#/stores/use-event-store";
 import { useAgentState } from "#/hooks/use-agent-state";
+import { useLlmConfigured } from "#/hooks/use-llm-configured";
 import * as conversationWebSocket from "#/contexts/conversation-websocket-context";
 import { useLoadOlderEvents } from "#/hooks/use-load-older-events";
 import { useTaskPolling } from "#/hooks/query/use-task-polling";
@@ -72,7 +73,7 @@ vi.mock("#/hooks/mutation/use-unified-upload-files");
 // Treat the LLM as configured by default so the "not configured" gate/banner
 // stays inert for these tests (its own behavior is covered elsewhere).
 vi.mock("#/hooks/use-llm-configured", () => ({
-  useLlmConfigured: () => ({ isConfigured: true, isLoading: false }),
+  useLlmConfigured: vi.fn(() => ({ isConfigured: true, isLoading: false })),
 }));
 vi.mock("#/hooks/use-conversation-id", () => ({
   useConversationId: vi.fn(),
@@ -150,6 +151,10 @@ const renderWithQueryClient = (
   );
 
 beforeEach(() => {
+  vi.mocked(useLlmConfigured).mockReturnValue({
+    isConfigured: true,
+    isLoading: false,
+  });
   useParamsMock.mockReturnValue({ conversationId: "test-conversation-id" });
   vi.mocked(useConversationId).mockReturnValue({
     conversationId: "test-conversation-id",
@@ -935,15 +940,20 @@ describe("ChatInterface - Pending message queue", () => {
     expect(messages[1]).toHaveTextContent("second");
   });
 
-  it("sends distinct prompts in order from both modifier shortcuts while the agent is running", async () => {
+  it("accepts follow-ups from both shortcuts while the running agent's default launch profile needs setup", async () => {
     vi.mocked(useAgentState).mockReturnValue({
       curAgentState: AgentState.RUNNING,
+    });
+    vi.mocked(useLlmConfigured).mockReturnValue({
+      isConfigured: false,
+      isLoading: false,
     });
     mockSend.mockResolvedValue({ queued: false });
     renderInterface();
     const composer = screen.getByRole("textbox", {
       name: I18nKey.SUGGESTIONS$WHAT_TO_BUILD,
     });
+    expect(composer).toHaveAttribute("contenteditable", "true");
     Object.defineProperty(composer, "innerText", {
       get: () => composer.textContent,
     });

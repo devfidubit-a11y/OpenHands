@@ -213,11 +213,8 @@ export function ChatInterface({
   const sandboxStatus = activeConversation?.sandbox_status ?? null;
   const isArchivedConversation = useIsArchivedConversation();
 
-  // Block sending in a resumed conversation that has no usable LLM, and show
-  // the same setup banner as the home screen so the dead end is explained.
   const { isConfigured: isLlmConfigured, isLoading: isLlmConfigLoading } =
     useLlmConfigured();
-  const llmBlocked = !isLlmConfigLoading && !isLlmConfigured;
 
   // Disable Build button while agent is running (streaming)
   const isAgentRunning =
@@ -525,6 +522,14 @@ export function ChatInterface({
     hasSubstantiveAgentActions,
     hasModelEntries,
   });
+  // The active profile configures new launches. An existing run uses its own
+  // configuration, including while its history is still loading.
+  const llmBlocked =
+    !isLlmConfigLoading &&
+    !isLlmConfigured &&
+    !hasStartedConversation &&
+    !isAgentRunning &&
+    curAgentState !== AgentState.AWAITING_USER_CONFIRMATION;
 
   // Show V1 messages immediately if events exist in store (e.g., remount),
   // if the user already has a locally-tracked pending bubble (home-page cloud
@@ -846,6 +851,7 @@ export function ChatInterface({
             return handleSendMessage(content, images, files);
           }}
           disabled={isTask || isNewConversationPending || llmBlocked}
+          canQueueDuringConfirmation={!!promptQueue.submit}
           hasStartedConversation={hasStartedConversation}
           showGitControlBar={showGitControlBar}
           placeholder={

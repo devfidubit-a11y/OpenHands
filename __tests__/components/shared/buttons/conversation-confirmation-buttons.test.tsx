@@ -191,6 +191,22 @@ describe("conversation confirmation controls", () => {
     });
   });
 
+  it("does not confirm a pending action when a composer has handled the shortcut", () => {
+    setupState();
+    eventState.events = [actionEvent("action-1")];
+    render(<ConversationConfirmationButtons />);
+    const composerShortcut = new KeyboardEvent("keydown", {
+      key: "Enter",
+      ctrlKey: true,
+      cancelable: true,
+    });
+    composerShortcut.preventDefault();
+    document.dispatchEvent(composerShortcut);
+
+    expect(respondToConfirmationMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId("action-confirm-button")).toBeEnabled();
+  });
+
   it("shows high-risk context and submits acceptance with a URL fallback", () => {
     setupState();
     eventState.events = [actionEvent("risky-action", SecurityRisk.HIGH)];

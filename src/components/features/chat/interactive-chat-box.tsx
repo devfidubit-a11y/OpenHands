@@ -19,6 +19,7 @@ import { setConversationState } from "#/utils/conversation-local-storage";
 interface InteractiveChatBoxProps {
   onSubmit: (message: string, images: File[], files: File[]) => void;
   disabled?: boolean;
+  canQueueDuringConfirmation?: boolean;
   hasStartedConversation?: boolean;
   showGitControlBar?: boolean;
   placeholder?: string;
@@ -29,6 +30,7 @@ interface InteractiveChatBoxProps {
 export function InteractiveChatBox({
   onSubmit,
   disabled = false,
+  canQueueDuringConfirmation = false,
   hasStartedConversation,
   showGitControlBar = true,
   placeholder,
@@ -98,7 +100,8 @@ export function InteractiveChatBox({
 
   const isDisabled =
     disabled ||
-    curAgentState === AgentState.AWAITING_USER_CONFIRMATION ||
+    (curAgentState === AgentState.AWAITING_USER_CONFIRMATION &&
+      !canQueueDuringConfirmation) ||
     isTaskPolling(subConversationTaskStatus);
 
   return (
