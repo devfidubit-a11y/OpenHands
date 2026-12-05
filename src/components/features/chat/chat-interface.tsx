@@ -82,11 +82,13 @@ import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { I18nKey } from "#/i18n/declaration";
 import { hasConversationStarted } from "./components/resolve-picker-kind";
 import { ComposerDockedProvider } from "#/context/composer-docked-context";
-import { isContentEmpty } from "./utils/chat-input.utils";
+import {
+  isContentEmpty,
+  isPromptSubmitShortcut,
+} from "./utils/chat-input.utils";
 
-// Ctrl/Cmd+Enter in a text field that holds text belongs to that field (the
-// composer sends it); an empty field or any other target builds the plan.
-function isTextFieldWithText(target: EventTarget | null): boolean {
+// A draft takes priority over the global build shortcut.
+function isTextFieldWithDraft(target: EventTarget | null): boolean {
   if (
     target instanceof HTMLInputElement ||
     target instanceof HTMLTextAreaElement
@@ -95,7 +97,13 @@ function isTextFieldWithText(target: EventTarget | null): boolean {
   }
   if (target instanceof HTMLElement) {
     const editable = target.closest<HTMLDivElement>("[contenteditable='true']");
-    return editable !== null && !isContentEmpty(editable);
+    if (!editable) return false;
+    if (!isContentEmpty(editable)) return true;
+    const { images, files } = useConversationStore.getState();
+    return (
+      editable.classList.contains("chat-input") &&
+      (images.length > 0 || files.length > 0)
+    );
   }
   return false;
 }
@@ -228,11 +236,11 @@ export function ChatInterface({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      // Check for Cmd+Enter (Mac) or Ctrl+Enter (Windows/Linux)
       if (
-        (event.metaKey || event.ctrlKey) &&
-        event.key === "Enter" &&
-        !isTextFieldWithText(event.target)
+        isPromptSubmitShortcut(event) &&
+        !event.isComposing &&
+        !event.repeat &&
+        !isTextFieldWithDraft(event.target)
       ) {
         event.preventDefault();
         event.stopPropagation();

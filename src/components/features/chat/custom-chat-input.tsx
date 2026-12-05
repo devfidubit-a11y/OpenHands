@@ -11,6 +11,7 @@ import { ChatInputContainer } from "./components/chat-input-container";
 import { HiddenFileInput } from "./components/hidden-file-input";
 import { useConversationStore } from "#/stores/conversation-store";
 import { cn } from "#/utils/utils";
+import { isPromptSubmitShortcut } from "./utils/chat-input.utils";
 
 export interface CustomChatInputProps {
   disabled?: boolean;
@@ -216,6 +217,15 @@ export function CustomChatInput({
           }}
           onPaste={handlePaste}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (isPromptSubmitShortcut(e)) {
+              handleKeyDown(e, isDisabled, handleSubmitAndSync);
+              if (e.defaultPrevented) {
+                closeSlashMenu();
+                closeMentionMenu();
+              }
+              return;
+            }
             if (handleSlashKeyDown(e)) return;
             if (handleMentionKeyDown(e)) return;
             handleKeyDown(e, isDisabled, handleSubmitAndSync);

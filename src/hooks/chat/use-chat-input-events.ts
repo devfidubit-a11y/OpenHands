@@ -4,6 +4,7 @@ import {
   ensureCursorVisible,
   clearEmptyContent,
   getClipboardFiles,
+  isPromptSubmitShortcut,
 } from "#/components/features/chat/utils/chat-input.utils";
 
 /**
@@ -70,6 +71,15 @@ export const useChatInputEvents = (
       // Ignore Enter key during IME composition (e.g., Chinese, Japanese, Korean input)
       // When using IME, Enter is used to confirm the composition, not to submit
       if (e.nativeEvent.isComposing) {
+        return;
+      }
+
+      if (isPromptSubmitShortcut(e)) {
+        if (!disabled) {
+          e.preventDefault();
+          // The submission handler also accepts attachment-only drafts.
+          if (!e.repeat) handleSubmit();
+        }
         return;
       }
 

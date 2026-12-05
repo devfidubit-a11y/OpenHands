@@ -67,6 +67,7 @@ export function ChatInputField({
           )}
           aria-disabled={disabled || undefined}
           aria-label={inputPlaceholder}
+          aria-keyshortcuts={disabled ? undefined : "Meta+Enter Control+Enter"}
           aria-multiline="true"
           contentEditable={!disabled}
           data-placeholder={inputPlaceholder}

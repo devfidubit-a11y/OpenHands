@@ -935,6 +935,43 @@ describe("ChatInterface - Pending message queue", () => {
     expect(messages[1]).toHaveTextContent("second");
   });
 
+  it("sends distinct prompts in order from both modifier shortcuts while the agent is running", async () => {
+    vi.mocked(useAgentState).mockReturnValue({
+      curAgentState: AgentState.RUNNING,
+    });
+    mockSend.mockResolvedValue({ queued: false });
+    renderInterface();
+    const composer = screen.getByRole("textbox", {
+      name: I18nKey.SUGGESTIONS$WHAT_TO_BUILD,
+    });
+    Object.defineProperty(composer, "innerText", {
+      get: () => composer.textContent,
+    });
+
+    const first = "Review the first screen";
+    const second = "Review the second screen";
+    composer.textContent = first;
+    fireEvent.input(composer);
+    fireEvent.keyDown(composer, { key: "Enter", metaKey: true });
+    composer.textContent = second;
+    fireEvent.input(composer);
+    fireEvent.keyDown(composer, { key: "Enter", ctrlKey: true });
+
+    await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(2));
+    expect(
+      mockSend.mock.calls.map(([message]) => message.args.content),
+    ).toEqual([first, second]);
+    expect(
+      screen
+        .getAllByTestId("user-message")
+        .map((message) => message.textContent),
+    ).toEqual([
+      expect.stringContaining(first),
+      expect.stringContaining(second),
+    ]);
+    expect(composer).toBeEmptyDOMElement();
+  });
+
   function seedResolvedConversation(sandboxStatus = "RUNNING") {
     // The banner belongs to Projects, an experimental feature.
     queryClient.setQueryData(

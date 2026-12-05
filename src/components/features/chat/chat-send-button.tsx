@@ -1,7 +1,7 @@
 import { ArrowUp, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
-import { cn } from "#/utils/utils";
+import { cn, isApplePlatform } from "#/utils/utils";
 
 export interface ChatSendButtonProps {
   buttonClassName: string;
@@ -17,6 +17,8 @@ export function ChatSendButton({
   isPending = false,
 }: ChatSendButtonProps) {
   const { t } = useTranslation("openhands");
+  const label = t(I18nKey.CHAT_INTERFACE$TOOLTIP_SEND_MESSAGE);
+  const shortcut = isApplePlatform() ? "⌘ + Enter" : "Ctrl + Enter";
 
   return (
     <button
@@ -33,7 +35,8 @@ export function ChatSendButton({
       onClick={handleSubmit}
       disabled={disabled}
       aria-busy={isPending}
-      aria-label={t(I18nKey.CHAT_INTERFACE$TOOLTIP_SEND_MESSAGE)}
+      aria-label={label}
+      title={`${label} (${shortcut})`}
     >
       {isPending ? (
         <Loader2

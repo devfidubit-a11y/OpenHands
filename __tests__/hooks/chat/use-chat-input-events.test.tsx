@@ -20,14 +20,23 @@ const createKeyboardEvent = ({
   key = "Enter",
   composing = false,
   shiftKey = false,
+  metaKey = false,
+  ctrlKey = false,
+  repeat = false,
 }: {
   key?: string;
   composing?: boolean;
   shiftKey?: boolean;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+  repeat?: boolean;
 } = {}) =>
   ({
     key,
     shiftKey,
+    metaKey,
+    ctrlKey,
+    repeat,
     nativeEvent: { isComposing: composing },
     preventDefault: vi.fn(),
   }) as unknown as React.KeyboardEvent;
@@ -293,6 +302,42 @@ describe("chat input keyboard events", () => {
     expect(event.preventDefault).toHaveBeenCalledOnce();
     expect(submit).toHaveBeenCalledOnce();
   });
+
+  it.each([{ metaKey: true }, { ctrlKey: true }])(
+    "submits once with a hardware modifier on mobile, ignoring key repeat",
+    (modifier) => {
+      vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(
+        "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)",
+      );
+      const { result } = renderInputEvents();
+      const submit = vi.fn();
+
+      act(() => {
+        result.current.handleKeyDown(
+          createKeyboardEvent(modifier),
+          false,
+          submit,
+        );
+        result.current.handleKeyDown(
+          createKeyboardEvent({ ...modifier, repeat: true }),
+          false,
+          submit,
+        );
+        result.current.handleKeyDown(
+          createKeyboardEvent({ ...modifier, composing: true }),
+          false,
+          submit,
+        );
+        result.current.handleKeyDown(
+          createKeyboardEvent(modifier),
+          true,
+          submit,
+        );
+      });
+
+      expect(submit).toHaveBeenCalledOnce();
+    },
+  );
 
   it.each([
     {

@@ -74,6 +74,17 @@ export function getClipboardFiles(clipboardData: DataTransfer): File[] {
 
   return fromItems;
 }
+export const isPromptSubmitShortcut = (
+  event: Pick<
+    KeyboardEvent,
+    "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey"
+  >,
+): boolean =>
+  event.key === "Enter" &&
+  (event.metaKey || event.ctrlKey) &&
+  !event.altKey &&
+  !event.shiftKey;
+
 /**
  * Check if contentEditable element is truly empty
  */
