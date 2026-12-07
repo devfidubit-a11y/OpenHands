@@ -35,6 +35,7 @@ services:
       # Shared long-term memory for all agents (docs/MEMORY.md). Empty
       # disables the memory MCP registration.
       QDRANT_URL: ${QDRANT_URL-http://qdrant:6333}
+      MEMORY_AUTO_RECALL: ${MEMORY_AUTO_RECALL:-true}
       # Private Docker engine for agents (docker-containers skill). Set
       # COMPOSE_PROFILES=docker and AGENT_DOCKER_HOST=tcp://docker:2375 in .env.
       DOCKER_HOST: ${AGENT_DOCKER_HOST:-}

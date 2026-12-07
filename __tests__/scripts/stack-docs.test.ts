@@ -307,12 +307,16 @@ describe("dev MCPs and expert profiles", () => {
 
   it("updates stored profiles only while they are an earlier default", async () => {
     const posted: string[] = [];
+    let claudeProfile: unknown;
     const stored = {
       flutter: { name: "flutter", system_message_suffix: "old default" },
       "mobile-qa": { name: "mobile-qa", system_message_suffix: "my edits" },
     };
     PREVIOUS_SUFFIXES.flutter.push(suffixHash("old default"));
-    const fetchImpl = async (url: string, init: { method?: string } = {}) => {
+    const fetchImpl = async (
+      url: string,
+      init: { method?: string; body?: string } = {},
+    ) => {
       const path = new URL(url).pathname;
       const json = (body: unknown) => ({
         ok: true,
@@ -327,6 +331,7 @@ describe("dev MCPs and expert profiles", () => {
       const name = decodeURIComponent(path.split("/").pop());
       if (init.method === "POST") {
         posted.push(name);
+        if (name === "claude-code") claudeProfile = JSON.parse(init.body!);
         return json({});
       }
       return json({ profile: stored[name] });
@@ -345,6 +350,7 @@ describe("dev MCPs and expert profiles", () => {
         "mobile-app-expert": "created",
         "design-ux-auditor": "created",
         "design-ui-implementer": "created",
+        "claude-code": "created",
       });
       expect(posted).toEqual([
         "flutter",
@@ -352,7 +358,13 @@ describe("dev MCPs and expert profiles", () => {
         "mobile-app-expert",
         "design-ux-auditor",
         "design-ui-implementer",
+        "claude-code",
       ]);
+      expect(claudeProfile).toMatchObject({
+        agent_kind: "acp",
+        acp_server: "claude-code",
+        mcp_server_refs: null,
+      });
     } finally {
       vi.unstubAllGlobals();
       PREVIOUS_SUFFIXES.flutter.pop();

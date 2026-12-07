@@ -160,6 +160,12 @@ provider CLI.
 
 ## Running ACP agents in a Docker container
 
+The all-in-one Docker stack creates a **Claude Code** profile (`claude-code`)
+when it is missing. Select it when creating a conversation. It uses the Agent
+Server's built-in ACP adapter and the enabled shared MCP servers. Sign in to
+Claude Code in the container to use a subscription. The login persists in the
+`claude-login` volume.
+
 The walkthrough above assumes the Agent Server runs on your own machine, where
 the provider CLIs reuse a host login. You can also run the Agent Server **in a
 container** — Canvas drives it the same way, but since a fresh container has no

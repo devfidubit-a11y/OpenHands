@@ -43,6 +43,16 @@ On the first start it summarizes the 20 most recent conversations
 (`MEMORY_SUMMARY_BACKFILL`) and skips older ones. Turn it off with
 `MEMORY_AUTO_SUMMARY=false`.
 
+### Automatic recall
+
+In Docker, a managed prompt hook retrieves matching lessons and finished-turn
+summaries from the current workspace before each OpenHands or ACP turn. It
+excludes other workspaces, private Telegram topics and the current conversation.
+The hook supplies at most three excerpts as historical reference. If Qdrant
+is unavailable, the prompt proceeds. Set `MEMORY_AUTO_RECALL=false` in
+`docker/.env` to turn this off. Agent Server must support
+`OH_MANAGED_HOOKS_FILE`.
+
 With an Agent Server build that supports `OH_USER_PROMPT_QUEUE=true`, each
 conversation keeps its pending prompts in its persisted conversation directory.
 The server recovers those prompts in submission order after a restart. A user

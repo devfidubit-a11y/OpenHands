@@ -1,0 +1,15 @@
+{
+  "user_prompt_submit": [
+    {
+      "matcher": "*",
+      "hooks": [
+        {
+          "name": "Recall workspace memory",
+          "type": "command",
+          "command": "node /opt/agent-canvas/memory-recall-hook.mjs",
+          "timeout": 3
+        }
+      ]
+    }
+  ]
+}

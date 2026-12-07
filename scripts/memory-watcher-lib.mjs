@@ -19,6 +19,8 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { redactSecrets } from "./agent-quality-lib.mjs";
+
 export const SUMMARIZABLE_STATUSES = new Set([
   "finished",
   "idle",
@@ -155,12 +157,17 @@ export function buildConversationNote({
   // their workspace (docs/MEMORY.md, "Separated memory").
   const scope = tags.telegramchat ? String(tags.telegramchat) : "";
   const workspace = workingDir ? (repoRootOf(workingDir) ?? workingDir) : "";
-  const title = truncate(conversation?.title || firstUserText, 120);
+  const title = truncate(
+    redactSecrets(conversation?.title || firstUserText).text,
+    120,
+  );
   const project = tags.project ?? "";
   const lines = [
     `${project ? `[${project}] ` : ""}Conversation summary: ${title || conversation.id}`,
-    firstUserText ? `Task: ${truncate(firstUserText, 600)}` : "",
-    `Outcome (${conversation.execution_status}): ${truncate(finalResponse, 2000)}`,
+    firstUserText
+      ? `Task: ${truncate(redactSecrets(firstUserText).text, 600)}`
+      : "",
+    `Outcome (${conversation.execution_status}): ${truncate(redactSecrets(finalResponse).text, 2000)}`,
     workingDir ? `Working directory: ${workingDir}` : "",
   ].filter(Boolean);
   return {

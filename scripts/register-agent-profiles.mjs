@@ -14,6 +14,7 @@
  *    and layouts that adapt to different screen sizes.
  *  - `design-ux-auditor`: usability audits and prioritized design findings.
  *  - `design-ui-implementer`: implements and verifies UX and UI improvements.
+ *  - `claude-code`: the SDK's Claude Code ACP provider with the shared MCPs.
  *
  * Creates profiles that don't exist. An existing profile is only updated
  * when its instructions are still an earlier default (PREVIOUS_SUFFIXES), so
@@ -164,6 +165,10 @@ export async function registerAgentProfiles(
     };
   };
   const list = await call("GET", "/api/agent-profiles");
+  if (!list.ok) {
+    log(`[profiles] Could not list profiles (HTTP ${list.status})`);
+    return {};
+  }
   const names = new Set((list.json?.profiles ?? []).map((p) => p.name));
   const def = names.has("default")
     ? ((await call("GET", "/api/agent-profiles/default")).json?.profile ?? {})
@@ -200,6 +205,19 @@ export async function registerAgentProfiles(
     );
     results[name] = res.ok ? "created" : `failed (HTTP ${res.status})`;
     log(`[profiles] ${name}: ${results[name]}`);
+  }
+  const claudeName = "claude-code";
+  results[claudeName] = "exists";
+  if (!names.has(claudeName)) {
+    const res = await call("POST", "/api/agent-profiles/claude-code", {
+      schema_version: def.schema_version ?? 4,
+      name: claudeName,
+      agent_kind: "acp",
+      acp_server: "claude-code",
+      mcp_server_refs: null,
+    });
+    results[claudeName] = res.ok ? "created" : `failed (HTTP ${res.status})`;
+    log(`[profiles] ${claudeName}: ${results[claudeName]}`);
   }
   return results;
 }
