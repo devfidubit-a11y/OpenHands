@@ -13,7 +13,7 @@ export const HISTORY_NAVIGATION_FRESHNESS_MS = 1000;
  * Number of events to load on the initial REST history fetch and on each
  * subsequent "scroll-up" page. The agent server caps `limit` at 100.
  */
-export const INITIAL_HISTORY_PAGE_SIZE = 50;
+export const INITIAL_HISTORY_PAGE_SIZE = 12;
 
 export function getConversationHistoryScope(
   active: Pick<ResolvedActiveBackend, "backend" | "orgId"> = getActiveBackend(),

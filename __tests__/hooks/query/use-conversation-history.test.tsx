@@ -106,7 +106,7 @@ describe("useConversationHistory", () => {
 
     // Signature: (conversationId, conversationUrl, sessionApiKey, options).
     // Initial load only fetches the tail (TIMESTAMP_DESC + page-size limit)
-    // so the user sees the most recent 50 events first.
+    // so the user sees the most recent page-sized tail first.
     expect(EventService.searchEvents).toHaveBeenCalledWith(
       "conv-123",
       null,
@@ -516,7 +516,9 @@ describe("useConversationHistory cache key stability", () => {
         } as any);
         view.rerender();
         await waitFor(() =>
-          expect(view.result.current.data?.afterSeq).toBe(29),
+          expect(view.result.current.data?.afterSeq).toBe(
+            80 - INITIAL_HISTORY_PAGE_SIZE - 1,
+          ),
         );
         expect(EventService.getEventCount).toHaveBeenCalledTimes(1);
       } finally {

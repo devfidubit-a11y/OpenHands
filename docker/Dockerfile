@@ -150,6 +150,7 @@ RUN if [ -n "${AGENT_SERVER_SDK_GIT_REF}" ]; then \
         "${BASE_GIT_URL}#subdirectory=openhands-sdk" \
         "${BASE_GIT_URL}#subdirectory=openhands-tools" \
         "${BASE_GIT_URL}#subdirectory=openhands-workspace" \
+        "${BASE_GIT_URL}#subdirectory=openhands-agent-server" \
         "filelock>=4.2.9"; \
     fi
 
