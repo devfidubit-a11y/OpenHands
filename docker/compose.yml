@@ -39,6 +39,9 @@ services:
       # Optional durable FIFO. Enable on an Agent Server build that supports it.
       OH_USER_PROMPT_QUEUE: ${OH_USER_PROMPT_QUEUE:-false}
       OH_AGENT_SERVER_USE_PYTHON: ${OH_AGENT_SERVER_USE_PYTHON:-false}
+      # New QA, performance and security profiles use this validated LLM
+      # profile; existing profile choices remain untouched.
+      AGENT_PROFILES_LLM_PROFILE: ${AGENT_PROFILES_LLM_PROFILE:-deepseek-v4.1-flash-1017}
       # Public URL the automation service puts in callback links.
       AUTOMATION_BASE_URL: ${PUBLIC_URL:-http://127.0.0.1:8000}
       # Open Canvas already connected to this container's backend (the session

@@ -74,6 +74,9 @@ describe("Durable prompt queue build wiring", () => {
     expect(buildScript).toContain(
       '`VITE_USER_PROMPT_QUEUE=${process.env.OH_USER_PROMPT_QUEUE === "true" ? "true" : "false"}`',
     );
+    expect(compose).toContain(
+      "AGENT_PROFILES_LLM_PROFILE: ${AGENT_PROFILES_LLM_PROFILE:-deepseek-v4.1-flash-1017}",
+    );
   });
 
   it("can build the queue-capable Agent Server from one SDK revision", () => {
