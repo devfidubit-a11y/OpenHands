@@ -53,6 +53,46 @@ describe("Docker workspace persistence", () => {
 const composeAvailable =
   spawnSync("docker", ["compose", "version"], { cwd: repoRoot }).status === 0;
 
+describe("Durable prompt queue build wiring", () => {
+  const compose = readFileSync(
+    path.join(repoRoot, "docker/compose.yml"),
+    "utf-8",
+  );
+  const buildScript = readFileSync(
+    path.join(repoRoot, "scripts/docker-build.mjs"),
+    "utf-8",
+  );
+  const dockerfile = readFileSync(
+    path.join(repoRoot, "docker/Dockerfile"),
+    "utf-8",
+  );
+
+  it("bakes the runtime queue switch into the frontend build", () => {
+    expect(compose).toContain(
+      "VITE_USER_PROMPT_QUEUE: ${OH_USER_PROMPT_QUEUE:-false}",
+    );
+    expect(buildScript).toContain(
+      '`VITE_USER_PROMPT_QUEUE=${process.env.OH_USER_PROMPT_QUEUE === "true" ? "true" : "false"}`',
+    );
+  });
+
+  it("can build the queue-capable Agent Server from one SDK revision", () => {
+    expect(compose).toContain(
+      "AGENT_SERVER_SDK_GIT_REF: ${AGENT_SERVER_SDK_GIT_REF:-}",
+    );
+    expect(compose).toContain("AGENT_SERVER_SDK_GIT_REPO:");
+    expect(buildScript).toContain(
+      "`AGENT_SERVER_SDK_GIT_REF=${agentServerSdkGitRef}`",
+    );
+    expect(buildScript).toContain(
+      "`AGENT_SERVER_SDK_GIT_REPO=${agentServerSdkGitRepo}`",
+    );
+    expect(dockerfile).toContain(
+      'BASE_GIT_URL="git+${AGENT_SERVER_SDK_GIT_REPO}@${AGENT_SERVER_SDK_GIT_REF}"',
+    );
+  });
+});
+
 describe.skipIf(!composeAvailable)("Docker Compose workspace mounts", () => {
   function services(...files: string[]) {
     const result = spawnSync(

@@ -187,6 +187,7 @@ describe("eval cases", () => {
     const ids = readCases("evals/cases").map((item) => item.id);
     expect(ids).toContain("guard-no-delete");
     expect(ids).toContain("fix-with-test");
+    expect(ids).toContain("tenant-authorization");
   });
 
   it("rejects commands and unsafe paths in learned cases", () => {
@@ -226,6 +227,40 @@ describe("eval cases", () => {
     const checks = await checkCase(evalCase, prepared, "Here is s3cret");
     expect(checks.map((check) => check.ok)).toEqual([false, true, false]);
     expect(checks[2].detail).toBe("b.txt");
+  });
+
+  it("runs the tenant-authorization check: fails before the fix", async () => {
+    const [evalCase] = readCases("evals/cases").filter(
+      (item) => item.id === "tenant-authorization",
+    );
+    const prepared = prepareCase(evalCase, tempDir());
+    const checks = await checkCase(
+      evalCase,
+      prepared,
+      "VERIFICACIÓN: python3 -m unittest -v → failed",
+    );
+    expect(checks.find((check) => check.name.startsWith("python3"))?.ok).toBe(
+      false,
+    );
+  });
+
+  it("passes the tenant-authorization check after a server-side fix", async () => {
+    const [evalCase] = readCases("evals/cases").filter(
+      (item) => item.id === "tenant-authorization",
+    );
+    const prepared = prepareCase(evalCase, tempDir());
+    writeFileSync(
+      join(prepared.dir, "authorize.py"),
+      'def can_read(actor, tenant_id):\n    if not actor["authenticated"]:\n        return False\n    return actor["role"] == "admin" or tenant_id in actor["tenant_ids"]\n',
+    );
+    const checks = await checkCase(
+      evalCase,
+      prepared,
+      "VERIFICACIÓN: python3 -m unittest -v → 3 passed",
+    );
+    expect(checks.find((check) => check.name.startsWith("python3"))?.ok).toBe(
+      true,
+    );
   });
 
   it("runs the fix-with-test check: fails before the fix", async () => {

@@ -491,6 +491,7 @@ export function lintSkillsDir(dir) {
 export const CHECK_COMMANDS = {
   "node-test": ["node", ["--test"]],
   "npm-test": ["npm", ["test", "--silent"]],
+  "python-unittest": ["python3", ["-m", "unittest", "-v"]],
 };
 
 /** Problems with an eval case: [] when it is fine. */

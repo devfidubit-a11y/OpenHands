@@ -282,6 +282,9 @@ describe("dev MCPs and expert profiles", () => {
       "mobile-app-expert",
       "design-ux-auditor",
       "design-ui-implementer",
+      "qa-engineer",
+      "performance-optimizer",
+      "security-auditor",
     ]);
     const profile = buildExpertProfile("flutter", {
       llm_profile_ref: "claude-opus-5-5",
@@ -300,9 +303,34 @@ describe("dev MCPs and expert profiles", () => {
       "sim_ui",
     );
     expect(profile.system_message_suffix).toContain("flutter_run_android");
+    expect(
+      buildExpertProfile(
+        "qa-engineer",
+        { llm_profile_ref: "base-model" },
+        "verified-model",
+      ).llm_profile_ref,
+    ).toBe("verified-model");
     expect(buildExpertProfile("mobile-qa").system_message_suffix).toContain(
       "emu_ui",
     );
+    expect(buildExpertProfile("qa-engineer").system_message_suffix).toContain(
+      "failed, blocked or not run",
+    );
+    expect(
+      buildExpertProfile("performance-optimizer").system_message_suffix,
+    ).toContain("before/after distributions");
+    expect(
+      buildExpertProfile("security-auditor").system_message_suffix,
+    ).toContain("tenant and role isolation");
+    for (const role of [
+      "qa-engineer",
+      "performance-optimizer",
+      "security-auditor",
+    ]) {
+      expect(buildExpertProfile(role).system_message_suffix).toContain(
+        "memory_learn",
+      );
+    }
   });
 
   it("updates stored profiles only while they are an earlier default", async () => {
@@ -350,6 +378,9 @@ describe("dev MCPs and expert profiles", () => {
         "mobile-app-expert": "created",
         "design-ux-auditor": "created",
         "design-ui-implementer": "created",
+        "qa-engineer": "created",
+        "performance-optimizer": "created",
+        "security-auditor": "created",
         "claude-code": "created",
       });
       expect(posted).toEqual([
@@ -358,6 +389,9 @@ describe("dev MCPs and expert profiles", () => {
         "mobile-app-expert",
         "design-ux-auditor",
         "design-ui-implementer",
+        "qa-engineer",
+        "performance-optimizer",
+        "security-auditor",
         "claude-code",
       ]);
       expect(claudeProfile).toMatchObject({

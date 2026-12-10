@@ -448,6 +448,19 @@ function normalizeLaunchedAgentProfile(
   };
 }
 
+function normalizePendingUserPrompts(
+  value: unknown,
+): NonNullable<DirectConversationInfo["pending_user_prompts"]> | null {
+  if (!Array.isArray(value)) return null;
+  const prompts = value.flatMap((entry) => {
+    if (!isRecord(entry)) return [];
+    const id = typeof entry.id === "string" ? entry.id.trim() : "";
+    const text = typeof entry.text === "string" ? entry.text : "";
+    return id ? [{ id, text }] : [];
+  });
+  return prompts;
+}
+
 function normalizeAbsolutePath(path: string): string | null {
   const normalizedPath = path.replace(/\\/g, "/");
 
@@ -522,6 +535,9 @@ function requireDirectConversationInfo(item: unknown): DirectConversationInfo {
     tags: normalizeTags(item.tags),
     launched_agent_profile: normalizeLaunchedAgentProfile(
       item.launched_agent_profile,
+    ),
+    pending_user_prompts: normalizePendingUserPrompts(
+      item.pending_user_prompts,
     ),
     sub_conversation_ids: normalizeSubConversationIds(
       item.sub_conversation_ids,

@@ -275,3 +275,70 @@ describe("docker/entrypoint.sh startup preflight", () => {
     },
   );
 });
+
+function extractSecretKeyStartup(): string {
+  const start = entrypoint.indexOf(
+    'SECRET_KEY_FILE="${STATE_DIR}/secret-key.txt"',
+  );
+  const end = entrypoint.indexOf("# API key — generate one", start);
+  if (start < 0 || end < 0) {
+    throw new Error(
+      "could not locate the secret-key block in docker/entrypoint.sh",
+    );
+  }
+  return entrypoint.slice(start, end);
+}
+
+function runSecretKeyStartup(
+  stateDir: string,
+  env: NodeJS.ProcessEnv = {},
+  shell = "sh",
+) {
+  return spawnSync(
+    shell,
+    [
+      "-c",
+      [
+        "set -uo pipefail",
+        `STATE_DIR=${quote(stateDir)}`,
+        extractSecretKeyStartup(),
+        'printf "OH_SECRET_KEY=%s\\n" "$OH_SECRET_KEY"',
+      ].join("\n"),
+    ],
+    {
+      encoding: "utf-8",
+      env: {
+        ...process.env,
+        ...env,
+      },
+    },
+  );
+}
+
+describe("docker/entrypoint.sh secret-key startup", () => {
+  it("uses the persisted key when a POSIX sh entrypoint gets a blank override", () => {
+    const stateDir = path.join(scratch, "blank-compose-secret");
+    const persisted = "persisted-secret-key";
+    const secretPath = path.join(stateDir, "secret-key.txt");
+    spawnSync("mkdir", ["-p", stateDir]);
+    writeFileSync(secretPath, persisted);
+
+    const result = runSecretKeyStartup(stateDir, { OH_SECRET_KEY: "" });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(`OH_SECRET_KEY=${persisted}`);
+  });
+
+  it("keeps a non-empty explicit key", () => {
+    const stateDir = path.join(scratch, "explicit-secret");
+    spawnSync("mkdir", ["-p", stateDir]);
+    writeFileSync(path.join(stateDir, "secret-key.txt"), "persisted");
+
+    const result = runSecretKeyStartup(stateDir, {
+      OH_SECRET_KEY: "explicit",
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("OH_SECRET_KEY=explicit");
+  });
+});

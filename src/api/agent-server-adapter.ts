@@ -165,6 +165,8 @@ export interface DirectConversationInfo {
     revision: number;
     secret_refs?: string[] | null;
   } | null;
+  /** Persisted messages waiting for the current run to finish. */
+  pending_user_prompts?: Array<{ id: string; text: string }> | null;
   secret_registry?: {
     secret_sources?: Record<string, unknown> | null;
   } | null;
@@ -473,6 +475,7 @@ export function toAppConversation(
       : null,
     tags: info.tags ?? null,
     launched_agent_profile: info.launched_agent_profile ?? null,
+    pending_user_prompts: info.pending_user_prompts ?? null,
     // Chip path: omit ``providerDefault`` so that when no concrete model
     // resolves, the chip falls back to the provider display name in
     // ConversationCardFooter rather than a registry default the session may

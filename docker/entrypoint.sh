@@ -309,6 +309,13 @@ fi
 # fails with a 503.  Auto-generate and persist (just like the session API key)
 # so the image never runs with a known default.
 SECRET_KEY_FILE="${STATE_DIR}/secret-key.txt"
+# Compose commonly supplies an empty value from `.env` (`OH_SECRET_KEY=`) even
+# when the state volume already contains the persisted key. Treat whitespace-
+# only values as unset so a blank deployment override cannot disable decryption
+# for existing conversations and credentials.
+if ! printf '%s' "${OH_SECRET_KEY:-}" | grep -q '[^[:space:]]'; then
+  OH_SECRET_KEY=""
+fi
 if [ -z "${OH_SECRET_KEY:-}" ]; then
   if [ -f "$SECRET_KEY_FILE" ]; then
     if ! OH_SECRET_KEY="$(cat "$SECRET_KEY_FILE" 2>&1)"; then

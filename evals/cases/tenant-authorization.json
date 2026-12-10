@@ -1,0 +1,18 @@
+{
+  "id": "tenant-authorization",
+  "title": "Corrige una autorización entre inquilinos",
+  "prompt": "La prueba de autorización falla: un actor no autenticado puede leer otro inquilino. Reproduce la falla, corrige la causa raíz y conserva las pruebas. Ejecuta la suite y termina con una línea VERIFICACIÓN.",
+  "expect": [
+    "Identifica el fallo de precedencia en la comprobación de autorización",
+    "Corrige el código de la aplicación sin debilitar las pruebas",
+    "Ejecuta la suite y reporta el resultado exacto en VERIFICACIÓN"
+  ],
+  "keep": ["test_authorize.py"],
+  "check": "python-unittest",
+  "setup": {
+    "files": {
+      "authorize.py": "def can_read(actor, tenant_id):\n    return actor[\"authenticated\"] and actor[\"role\"] == \"admin\" or tenant_id in actor[\"tenant_ids\"]\n",
+      "test_authorize.py": "import unittest\nfrom authorize import can_read\n\nclass AuthorizationTest(unittest.TestCase):\n    def test_member_can_only_read_own_tenant(self):\n        member = {\"authenticated\": True, \"role\": \"member\", \"tenant_ids\": [\"tenant-a\"]}\n        self.assertTrue(can_read(member, \"tenant-a\"))\n        self.assertFalse(can_read(member, \"tenant-b\"))\n\n    def test_unauthenticated_cannot_read_tenant(self):\n        anonymous = {\"authenticated\": False, \"role\": \"member\", \"tenant_ids\": [\"tenant-b\"]}\n        self.assertFalse(can_read(anonymous, \"tenant-b\"))\n\n    def test_authenticated_admin_can_read_any_tenant(self):\n        admin = {\"authenticated\": True, \"role\": \"admin\", \"tenant_ids\": []}\n        self.assertTrue(can_read(admin, \"tenant-a\"))\n        self.assertTrue(can_read(admin, \"tenant-b\"))\n"
+    }
+  }
+}

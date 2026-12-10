@@ -23,6 +23,7 @@
 ARG AGENT_SERVER_IMAGE
 ARG AGENT_SERVER_VERSION
 ARG AUTOMATION_VERSION
+ARG AGENT_SERVER_SDK_VERSION
 
 # ── Stage 1: Build frontend ──────────────────────────────────────────────────
 # Build stages run on the build host's own platform: their output (static
@@ -90,6 +91,7 @@ FROM ${AGENT_SERVER_IMAGE} AS final
 ARG AUTOMATION_VERSION
 ARG AGENT_SERVER_VERSION
 ARG AGENT_SERVER_SDK_GIT_REF=""
+ARG AGENT_SERVER_SDK_GIT_REPO="https://github.com/OpenHands/software-agent-sdk"
 ARG OPENHANDS_BUILD_GIT_SHA=unknown
 ARG OPENHANDS_BUILD_GIT_REF=unknown
 ARG VITE_BASE_PATH="/canvas"
@@ -141,11 +143,12 @@ RUN if command -v apt-get >/dev/null 2>&1; then \
 # to dodge an openai conflict (#17531). filelock 4.2.9 is the first patched
 # release; require at least that and let the SDK raise the floor (1.65 needs
 # >=4.2.12, 1.66 needs >=4.3.1). An exact pin makes every SDK bump unresolvable.
-RUN uv pip install --system --no-cache "openhands-automation==${AUTOMATION_VERSION}" "openhands-tools==${AGENT_SERVER_VERSION}" "openhands-agent-server==${AGENT_SERVER_VERSION}" "filelock>=4.2.9" \
-    || pip install --no-cache-dir "openhands-automation==${AUTOMATION_VERSION}" "openhands-tools==${AGENT_SERVER_VERSION}" "openhands-agent-server==${AGENT_SERVER_VERSION}" "filelock>=4.2.9"
+RUN sdk_version="${AGENT_SERVER_SDK_VERSION:-${AGENT_SERVER_VERSION}}" && \
+    uv pip install --system --no-cache "openhands-automation==${AUTOMATION_VERSION}" "openhands-tools==${sdk_version}" "openhands-agent-server==${sdk_version}" "filelock>=4.2.9" \
+    || { sdk_version="${AGENT_SERVER_SDK_VERSION:-${AGENT_SERVER_VERSION}}" && pip install --no-cache-dir "openhands-automation==${AUTOMATION_VERSION}" "openhands-tools==${sdk_version}" "openhands-agent-server==${sdk_version}" "filelock>=4.2.9"; }
 
 RUN if [ -n "${AGENT_SERVER_SDK_GIT_REF}" ]; then \
-      BASE_GIT_URL="git+https://github.com/OpenHands/software-agent-sdk@${AGENT_SERVER_SDK_GIT_REF}" && \
+      BASE_GIT_URL="git+${AGENT_SERVER_SDK_GIT_REPO}@${AGENT_SERVER_SDK_GIT_REF}" && \
       uv pip install --system --no-cache --force-reinstall \
         "${BASE_GIT_URL}#subdirectory=openhands-sdk" \
         "${BASE_GIT_URL}#subdirectory=openhands-tools" \

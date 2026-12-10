@@ -1523,6 +1523,32 @@ describe("AgentServerConversationService", () => {
       expect(conversation?.sandbox_status).toBeNull();
     });
 
+    it("preserves pending user prompts from the batch conversation response", async () => {
+      mockHttpGet.mockResolvedValue({
+        data: [
+          {
+            id: "conv-with-queue",
+            created_at: "2024-01-01",
+            updated_at: "2024-01-01",
+            pending_user_prompts: [
+              { id: "prompt-1", text: "first queued prompt" },
+              { id: "prompt-2", text: "second queued prompt" },
+            ],
+          },
+        ],
+      });
+
+      const [conversation] =
+        await AgentServerConversationService.batchGetAppConversations([
+          "conv-with-queue",
+        ]);
+
+      expect(conversation?.pending_user_prompts).toEqual([
+        { id: "prompt-1", text: "first queued prompt" },
+        { id: "prompt-2", text: "second queued prompt" },
+      ]);
+    });
+
     it("archives a local conversation whose runtime cannot resume", async () => {
       mockHttpGet.mockResolvedValue({
         data: [

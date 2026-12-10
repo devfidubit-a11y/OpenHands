@@ -25,8 +25,21 @@ const config = JSON.parse(
 
 const agentServerImage = `${config.images.agentServer}:${config.versions.agentServer}-python`;
 const agentServerVersion = config.versions.agentServer;
+const agentServerSdkVersion =
+  process.env.AGENT_SERVER_SDK_VERSION?.trim() || "";
 const automationVersion = config.versions.automation;
 const canvasBasePath = config.paths.canvasBasePath;
+const agentServerSdkGitRef =
+  process.env.AGENT_SERVER_SDK_GIT_REF?.trim() || "";
+const agentServerSdkGitRepo =
+  process.env.AGENT_SERVER_SDK_GIT_REPO?.trim() ||
+  "https://github.com/OpenHands/software-agent-sdk";
+const buildGitSha =
+  process.env.OPENHANDS_BUILD_GIT_SHA?.trim() ||
+  execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: projectRoot,
+    encoding: "utf8",
+  }).trim();
 
 // Parse CLI: --tag <name> and everything after -- is passed to docker build
 let tag = "agent-canvas:local";
@@ -53,15 +66,23 @@ const cmd = [
   "--build-arg",
   `AGENT_SERVER_VERSION=${agentServerVersion}`,
   "--build-arg",
+  `AGENT_SERVER_SDK_VERSION=${agentServerSdkVersion}`,
+  "--build-arg",
   `AUTOMATION_VERSION=${automationVersion}`,
   "--build-arg",
   `AGENT_CANVAS_VERSION=${config.versions.agentCanvas}`,
   "--build-arg",
-  `OPENHANDS_BUILD_GIT_SHA=${execFileSync("git", ["rev-parse", "HEAD"], { cwd: projectRoot, encoding: "utf8" }).trim()}`,
+  `OPENHANDS_BUILD_GIT_SHA=${buildGitSha}`,
   "--build-arg",
   "OPENHANDS_BUILD_GIT_REF=refs/heads/main",
   "--build-arg",
   `VITE_BASE_PATH=${canvasBasePath}`,
+  "--build-arg",
+  `VITE_USER_PROMPT_QUEUE=${process.env.OH_USER_PROMPT_QUEUE === "true" ? "true" : "false"}`,
+  "--build-arg",
+  `AGENT_SERVER_SDK_GIT_REF=${agentServerSdkGitRef}`,
+  "--build-arg",
+  `AGENT_SERVER_SDK_GIT_REPO=${agentServerSdkGitRepo}`,
   "-t",
   tag,
   ...extraArgs,
@@ -71,6 +92,9 @@ const cmd = [
 console.log(`Agent Server image      : ${agentServerImage}`);
 console.log(`Automation version      : ${automationVersion}`);
 console.log(`Canvas base path        : ${canvasBasePath}`);
+console.log(`Agent Server SDK version: ${agentServerSdkVersion || agentServerVersion}`);
+console.log(`Agent Server SDK ref    : ${agentServerSdkGitRef || "(release image)"}`);
+console.log(`Agent Server SDK repo   : ${agentServerSdkGitRef ? agentServerSdkGitRepo : "(not used)"}`);
 console.log(`Tag                     : ${tag}`);
 console.log(`\n$ ${cmd.join(" ")}\n`);
 

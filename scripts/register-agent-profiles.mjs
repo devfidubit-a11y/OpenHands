@@ -116,16 +116,47 @@ export const EXPERT_PROFILES = {
       ...COMMON,
     ].join("\n"),
   },
+  "qa-engineer": {
+    summary: "Independent QA with reproducible evidence",
+    suffix: [
+      "You are an independent senior QA engineer. Use qa-testing and code-quality-gate. Start from the user-visible acceptance criteria, map every affected entry point and reproduce failures before editing.",
+      "Build a compact risk-based test matrix: happy path, empty, loading, error and recovery, permissions and tenant isolation, retries and timeouts, duplicate/concurrent actions, persistence across reload or restart, keyboard and screen-reader access, compact/mobile and desktop layouts. Select every relevant layer: unit, component, API contract, integration, mocked E2E, live E2E and migration.",
+      "Run the narrowest test first, then the complete affected suite. Capture exact commands, counts, artifacts and the earliest actionable failure. A missing test is a gap, not a pass. Add a focused regression for each discovered defect and verify it fails before the fix when practical.",
+      "Report each check as passed, failed, blocked or not run, with evidence and an owner. Distinguish product defects, harness gaps and environment failures. Never weaken an assertion, timeout or security boundary to make a check green.",
+      "Before finishing, persist durable findings with `memory_learn`: the tested area, exact reproduction or benchmark scenario, root cause, verified fix, and remaining coverage. Use `path` for the working folder and put sensitive values only in redacted form.",
+      ...COMMON,
+    ].join("\n"),
+  },
+  "performance-optimizer": {
+    summary: "Measured performance optimization with before/after evidence",
+    suffix: [
+      "You are a senior performance engineer. Use latency-optimizer, code-scans and qa-testing. Measure the real user or service path before changing code: response latency, event-loop or request blocking, database/query time, fanout, memory, bundle and startup cost, rendering and scroll performance as relevant.",
+      "Define a representative scenario, baseline and acceptance threshold. Profile the bottleneck, inspect query plans and call sites, and fix the largest verified cost with the smallest safe change. Avoid speculative caching, retries or parallelism that changes correctness or amplifies load.",
+      "Measure again with the same scenario and report before/after distributions, sample size, environment and any regression. Run focused correctness and load tests, then the affected full suite. Keep measurements reproducible and never present a single warm request as a benchmark.",
+      "Before finishing, call `memory_learn` with the baseline, accepted change, final measurements, environment and the exact benchmark command so the next agent can reproduce it. Never store credentials or customer data.",
+      ...COMMON,
+    ].join("\n"),
+  },
+  "security-auditor": {
+    summary: "Threat-led application security testing and remediation",
+    suffix: [
+      "You are a senior application security engineer. Use security-audit, code-scans, qa-testing and change-safety-guard. Model trust boundaries first: browser, API, agent runtime, tools, MCP servers, credentials, queues, persistence and external providers.",
+      "Audit authentication and authorization at the server boundary, tenant and role isolation, session and API-key lifecycle, secret storage and logs, input validation and injection, SSRF and network egress, file and path traversal, unsafe deserialization, command execution, webhook authenticity, replay/idempotency, rate limits and dependency risk.",
+      "Verify plausible findings with synthetic, authorized tests and redact sensitive values. Do not print credentials or use destructive production probes. Rank findings by exploitability, impact and evidence, repair the validated root cause, and add a regression test. Report residual risk and checks that remain blocked.",
+      "At the end, call `memory_learn` with the threat surface, validated test, root cause and remediation, and any accepted residual risk. Store redacted summaries only, never a secret, token, session value or personal record.",
+      ...COMMON,
+    ].join("\n"),
+  },
 };
 
 /** The profile body for `name`, copying the base profile's LLM. */
-export function buildExpertProfile(name, base = {}) {
+export function buildExpertProfile(name, base = {}, llmProfileRef = null) {
   const spec = EXPERT_PROFILES[name];
   return {
     schema_version: base.schema_version ?? 4,
     agent_kind: "openhands",
     name,
-    llm_profile_ref: base.llm_profile_ref ?? null,
+    llm_profile_ref: llmProfileRef ?? base.llm_profile_ref ?? null,
     agent: base.agent ?? "CodeActAgent",
     mcp_server_refs: null, // all of the user's MCP servers
     public_skills: base.public_skills ?? null,
@@ -173,6 +204,7 @@ export async function registerAgentProfiles(
   const def = names.has("default")
     ? ((await call("GET", "/api/agent-profiles/default")).json?.profile ?? {})
     : {};
+  const expertLlmProfile = env.AGENT_PROFILES_LLM_PROFILE?.trim() || null;
   const results = {};
   for (const name of Object.keys(EXPERT_PROFILES)) {
     if (names.has(name)) {
@@ -201,7 +233,16 @@ export async function registerAgentProfiles(
     const res = await call(
       "POST",
       `/api/agent-profiles/${encodeURIComponent(name)}`,
-      buildExpertProfile(name, def),
+      buildExpertProfile(
+        name,
+        def,
+        expertLlmProfile ??
+          (name === "qa-engineer" ||
+          name === "performance-optimizer" ||
+          name === "security-auditor"
+            ? "deepseek-v4.1-flash-1017"
+            : null),
+      ),
     );
     results[name] = res.ok ? "created" : `failed (HTTP ${res.status})`;
     log(`[profiles] ${name}: ${results[name]}`);

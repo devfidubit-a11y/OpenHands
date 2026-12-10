@@ -15,6 +15,19 @@ services:
     container_name: agent-canvas
     restart: unless-stopped
     init: false # the image already runs tini as PID 1
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        # The durable queue is compiled into the Canvas bundle and also read by
+        # the Agent Server at runtime, so both switches must agree.
+        VITE_USER_PROMPT_QUEUE: ${OH_USER_PROMPT_QUEUE:-false}
+        # Optional Agent Server override. Set both values to install all SDK
+        # packages from the same source revision; the durable queue needs a
+        # build that contains that server code as well as the Canvas controls.
+        AGENT_SERVER_SDK_VERSION: ${AGENT_SERVER_SDK_VERSION:-}
+        AGENT_SERVER_SDK_GIT_REF: ${AGENT_SERVER_SDK_GIT_REF:-}
+        AGENT_SERVER_SDK_GIT_REPO: ${AGENT_SERVER_SDK_GIT_REPO:-https://github.com/OpenHands/software-agent-sdk}
     extra_hosts:
       # The host, for the pen.dev MCP gateway (PEN_MCP_URL); built in on
       # Docker Desktop, needed on Linux.

@@ -59,9 +59,15 @@ The server recovers those prompts in submission order after a restart. A user
 pause or pending confirmation still requires user input. Back up the OpenHands
 state volume to retain pending prompts.
 
-For Docker, set `OH_USER_PROMPT_QUEUE=true` in `docker/.env`. If the queue
-build is installed as a Python package alongside the bundled executable,
-also set `OH_AGENT_SERVER_USE_PYTHON=true`. On Agent
+For Docker, set `OH_USER_PROMPT_QUEUE=true` in `docker/.env` and rebuild the
+image. Compose passes that value to the frontend build as
+`VITE_USER_PROMPT_QUEUE`, so the server and its queue controls enable
+together. The released Agent Server may not contain durable queue support. Set
+`AGENT_SERVER_SDK_VERSION`, `AGENT_SERVER_SDK_GIT_REPO`, and
+`AGENT_SERVER_SDK_GIT_REF` to build every SDK package from one queue-capable
+revision, and set
+`OH_AGENT_SERVER_USE_PYTHON=true` so the image runs that installed Python
+server. On Agent
 Server builds with queue management, Canvas reads the waiting messages from
 the selected local conversation. Send with Cmd or Ctrl + Enter or the send
 button. The queue above the composer lets you reorder or remove waiting
@@ -356,6 +362,43 @@ Choose these profiles from **Settings → Agent profiles**:
 - `design-ui-implementer` implements improvements with the project's components
   and design system. It verifies real controls and compares the effort and
   scroll distance for the same task and viewport before and after the change.
+
+## QA, performance and security agent profiles
+
+These profiles are registered automatically at startup with the same LLM as
+`default` and can be selected from **Settings → Agent profiles**:
+
+- `qa-engineer` turns acceptance criteria into a risk-based matrix across unit,
+  API contract, integration, E2E and live paths. It reproduces failures before
+  editing, adds focused regressions, and reports passed, failed, blocked and
+  not-run checks separately.
+- `performance-optimizer` measures a representative baseline first, profiles
+  the largest bottleneck, makes the smallest safe change, then repeats the
+  same measurement and reports before/after distributions.
+- `security-auditor` maps trust boundaries before testing authentication,
+  server-side authorization, tenant isolation, secrets, injection, SSRF,
+  command execution, webhooks, idempotency, rate limits and dependency risk.
+  It uses synthetic authorized evidence and never prints credentials.
+
+Their instructions require a final `VERIFICACIÓN:` line and a redacted
+`memory_learn` update with the validated scenario, root cause or baseline,
+remediation and remaining coverage. The built-in eval suite includes
+`tenant-authorization`, which uses Python's standard-library `unittest`
+runner, so security regressions can be scored without installing another
+dependency.
+
+New QA, performance and security profiles use
+`AGENT_PROFILES_LLM_PROFILE` when set. Without that override they default to
+`deepseek-v4.1-flash-1017`; validate the profile in **Settings → LLM** before a
+container rebuild. Existing profiles keep their edited LLM choice.
+
+The durable prompt queue survives server restarts because each conversation's
+`user-prompt-queue.json` is kept in the state volume. Canvas retrieves the
+pending list from the conversation detail endpoint, which includes the currently
+active prompt; only the prompts waiting behind it are displayed. A new turn
+does not start until the active turn finishes. After changing the model with
+`/switch_profile`, the current model is reflected immediately and the waiting
+queue remains attached to the same conversation.
 
 ## Git and pull requests
 

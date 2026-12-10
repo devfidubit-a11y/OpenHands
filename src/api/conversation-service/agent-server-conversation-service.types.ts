@@ -184,6 +184,8 @@ export interface AppConversation {
    */
   agent_kind?: "openhands" | "acp" | null;
   launched_agent_profile?: LaunchedAgentProfile | null;
+  /** Persisted prompts waiting for the active conversation run to finish. */
+  pending_user_prompts?: Array<{ id: string; text: string }> | null;
   /**
    * For ACP conversations, the registry key of the ACP CLI server the
    * conversation was launched against (e.g. ``"claude-code"``, ``"codex"``,
