@@ -1,0 +1,129 @@
+---
+name: swe-orchestration
+description: >
+  Choose the minimum agents, skills and verification flow for a software task.
+  Detects backend/frontend/mobile/data/infra, the programming language, risk and
+  parallelizability, then returns a concrete orchestration plan. Use before
+  multi-agent work or when deciding whether a task needs one specialist or several.
+triggers:
+- /swe-plan
+---
+
+# SWE Orchestration
+
+Use this skill to route a task. Do not load or use every skill by default. Select the smallest set that covers the task, then add independent verification.
+
+## 1. Detect the stack
+
+Read the repository root and manifests before choosing:
+
+- Python: `pyproject.toml`, `requirements*.txt`, `Pipfile`, `manage.py`, `app.py`
+- Node/TypeScript: `package.json`, `pnpm-lock.yaml`, `yarn.lock`, `tsconfig.json`
+- Frontend: React, Next, Vue, Svelte, Angular, Tailwind, `src/components`, `src/routes`
+- Go: `go.mod`; Rust: `Cargo.toml`; Ruby: `Gemfile`, `config/application.rb`
+- Java/Kotlin: `pom.xml`, `build.gradle*`; C#: `*.csproj`, `*.sln`
+- PHP: `composer.json`; Swift: `Package.swift`, `*.xcodeproj`
+- Flutter/Dart: `pubspec.yaml`, `lib/`, `test/`
+- Data: migrations, SQL, dbt, notebooks; Infra: Docker, Terraform, Helm, k8s, CI
+
+Also read `AGENTS.md`, `README`, lint/test config and the files the task touches.
+
+## 2. Classify the task
+
+- **backend**: API, service, domain logic, database, auth, jobs, integrations
+- **frontend**: UI, components, state, routing, styling, accessibility
+- **mobile**: Flutter/React Native/Swift/Kotlin, simulators, platform behavior
+- **data**: schema, migrations, ETL, analytics, vector memory
+- **infra**: Docker, CI, deployment, observability, scaling
+- **security**: authz, secrets, injection, SSRF, data exposure
+- **performance**: latency, queries, bundle, rendering, memory
+- **qa**: reproduce, test matrix, regression, acceptance criteria
+- **docs**: README, ADR, wiki, release notes
+- **mixed**: crosses two or more of the above
+
+## 3. Choose the flow
+
+### Backend
+1. Trace the request path and data contract.
+2. Reuse existing services, repositories and error handling.
+3. Implement the smallest change with a focused test.
+4. Run unit/integration tests, lint, typecheck and migrations.
+5. Review security and data-loss paths.
+6. `swe-qa-gate` + `swe-verifier`.
+
+### Frontend
+1. Find the existing component, token and design-system pattern.
+2. Implement with the smallest component surface.
+3. Check loading, empty, error, responsive, keyboard and screen-reader states.
+4. Run component/E2E/a11y tests, lint, typecheck and visual checks.
+5. `swe-qa-gate` + `swe-verifier`; `code-reviewer` for shared state or public UI contracts.
+
+### Mobile
+1. Identify the platform, state owner and navigation.
+2. Implement and add widget/integration tests.
+3. Run analyzer, tests and simulator/emulator checks.
+4. Verify compact/large layouts, rotation, dark mode, large text and permissions.
+5. `swe-qa-gate` + `swe-verifier`.
+
+### Full-stack / mixed
+1. Define the API/contract first.
+2. Split front and back into parallel child conversations with `isolation: worktree`.
+3. Integrate after both pass their own checks.
+4. Run contract, E2E and end-to-end acceptance checks.
+5. Use the full verification set only here or for high-risk changes.
+
+### QA / security / performance
+1. Reproduce or measure before editing.
+2. Rank findings by impact and evidence.
+3. Fix the root cause once; add a regression test.
+4. Re-measure or re-run the same scenario.
+5. `swe-qa-gate` decides pass/fail.
+
+## 4. Language and tool matrix
+
+Use the repository's own commands; these are defaults only.
+
+| Stack | Agents | Core skills | Typical checks |
+|---|---|---|---|
+| Python backend | senior-backend, qa-engineer | code-quality-gate, qa-testing, security-audit | pytest, ruff, mypy, migrations |
+| Node/TS backend | senior-backend, qa-engineer | code-quality-gate, qa-testing, security-audit | npm/pnpm test, eslint, tsc, contract tests |
+| React/Next/Vue frontend | senior-frontend, design-ui-implementer | component-design-patterns, ui-design, ux-design, impeccable | vitest/jest, playwright, eslint, tsc, a11y |
+| Flutter/Dart | flutter-expert, mobile-qa | flutter-expert, qa-testing | flutter analyze/test, simulator screenshots |
+| Go | senior-backend, qa-engineer | code-quality-gate, qa-testing | go test ./..., go vet, race |
+| Rust | senior-backend, qa-engineer | code-quality-gate, qa-testing | cargo test, clippy, fmt |
+| Ruby/Rails | senior-backend, qa-engineer | code-quality-gate, qa-testing | rspec, rubocop, brakeman, migrations |
+| Java/Kotlin | senior-backend, qa-engineer | code-quality-gate, qa-testing | gradle/maven test, static analysis |
+| C#/.NET | senior-backend, qa-engineer | code-quality-gate, qa-testing | dotnet test, format, analyzers |
+| PHP | senior-backend, qa-engineer | code-quality-gate, qa-testing | phpunit, phpstan, cs-fixer |
+| Swift/iOS | ios-simulator, mobile-qa | ios-simulator, qa-testing | xcodebuild test, simulator checks |
+| Security-sensitive | security-auditor, code-reviewer | security-audit, code-scans | authz tests, secret scan, threat checks |
+| Performance | performance-optimizer, qa-engineer | latency-optimizer, code-scans | baseline, profile, before/after |
+| CI/deploy | senior-devops, ci-watcher | fix-ci, loop-on-ci, release-it | pipeline, smoke tests, rollout check |
+
+Always add `swe-verifier` before finishing. Add `code-reviewer` for auth, payments, data, money, security or public APIs. Add `thermo-nuclear-code-quality-review` for large diffs, new abstractions or files approaching 1k lines.
+
+## 5. How much to use
+
+- **Small, local, low risk**: main agent + focused test + `swe-verifier`. No extra agents.
+- **One domain, medium risk**: one specialist subagent + `swe-qa-gate` + `swe-verifier`.
+- **Cross-domain or high risk**: orchestrator plan, parallel worktrees, specialist reviewers, `swe-qa-gate`, `swe-verifier`, `code-reviewer`.
+- **Do not use all skills/agents by default.** Use all only when the task genuinely crosses domains or the risk justifies it.
+- **Do not parallelize writes in the same worktree.** Use child conversations with `isolation: worktree`.
+
+## 6. Required output
+
+Return a compact plan before implementation:
+
+```json
+{
+  "stack": ["..."],
+  "task_type": "backend|frontend|mobile|data|infra|security|performance|qa|docs|mixed",
+  "risk": "low|medium|high",
+  "parallel": false,
+  "agents": ["..."],
+  "skills": ["..."],
+  "flow": ["step 1", "step 2"],
+  "qa_gates": ["command or check"],
+  "notes": ["constraints or unknowns"]
+}
+```
