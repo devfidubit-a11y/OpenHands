@@ -28,6 +28,14 @@ Read the repository root and manifests before choosing:
 
 Also read `AGENTS.md`, `README`, lint/test config and the files the task touches.
 
+## 1b. Repository-specific flows
+
+Detect the repository before choosing the generic flow:
+
+- **Chatwoot / Rails / Dracma**: `Gemfile`, `.ruby-version`, `app/`, `spec/`, `enterprise/`, `dracma-support-agent/`, `pnpm-lock.yaml`. Load `swe-flow-chatwoot` and use its exact Rails/Vue/support-agent commands and Railway deployment rules.
+- **OpenHands Agent Canvas / TypeScript**: `package.json` name `@openhands/agent-canvas`, `react-router.config.ts`, `src/api/agent-server-adapter.ts`, `tests/e2e/mock-llm`. Load `swe-flow-agent-canvas` and use its exact npm/Vitest/Playwright/build/release commands.
+- **Other**: use the generic flows below.
+
 ## 2. Classify the task
 
 - **backend**: API, service, domain logic, database, auth, jobs, integrations
