@@ -333,6 +333,60 @@ describe("dev MCPs and expert profiles", () => {
     }
   });
 
+  it("updates only unedited legacy specialist profiles", async () => {
+    PREVIOUS_SUFFIXES["qa-engineer"].push(suffixHash("legacy specialist text"));
+    const posted: string[] = [];
+    const stored = {
+      "qa-engineer": {
+        name: "qa-engineer",
+        system_message_suffix: "legacy specialist text",
+      },
+      "performance-optimizer": {
+        name: "performance-optimizer",
+        system_message_suffix:
+          "You are a senior performance engineer. This profile was edited by a person and must stay.",
+      },
+    };
+    const fetchImpl = async (
+      url: string,
+      init: { method?: string; body?: string } = {},
+    ) => {
+      const path = new URL(url).pathname;
+      const json = (body: unknown) => ({
+        ok: true,
+        status: 200,
+        json: async () => body,
+      });
+      if (path === "/api/agent-profiles") {
+        return json({
+          profiles: Object.keys(stored).map((name) => ({ name })),
+        });
+      }
+      if (path === "/health" || path === "/api/health") return json({});
+      const name = decodeURIComponent(path.split("/").pop());
+      if (init.method === "POST") {
+        posted.push(name);
+        return json({});
+      }
+      return json({ profile: stored[name] });
+    };
+    vi.stubGlobal("fetch", fetchImpl);
+    try {
+      const results = await registerAgentProfiles(
+        { OH_AGENT_SERVER_URL: "http://as" },
+        () => null,
+        fetchImpl,
+      );
+      expect(results["qa-engineer"]).toBe("updated");
+      expect(results["performance-optimizer"]).toBe("exists");
+      expect(posted).toContain("qa-engineer");
+      expect(posted).not.toContain("performance-optimizer");
+    } finally {
+      vi.unstubAllGlobals();
+      PREVIOUS_SUFFIXES["qa-engineer"].pop();
+    }
+  });
+
   it("updates stored profiles only while they are an earlier default", async () => {
     const posted: string[] = [];
     let claudeProfile: unknown;

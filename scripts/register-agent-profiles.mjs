@@ -46,6 +46,9 @@ const DESIGN_PRACTICES = [
  * profile with one of these was never edited and gets the current text.
  */
 export const PREVIOUS_SUFFIXES = {
+  "qa-engineer": ["00235ad7a114ac26"],
+  "performance-optimizer": ["4afc1f06f6cb2d85"],
+  "security-auditor": ["f06d9c4aeb17ff6d"],
   flutter: ["66881c540cc53fe9"], // before Android
   "mobile-qa": ["3185c77a035ef3ab"],
 };
