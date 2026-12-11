@@ -16,6 +16,10 @@ const entrypoint = readFileSync(
   path.join(repoRoot, "docker/entrypoint.sh"),
   "utf-8",
 );
+const dockerignore = readFileSync(
+  path.join(repoRoot, ".dockerignore"),
+  "utf-8",
+);
 
 // The agent-server reads this package from disk, so no import points at it and
 // a missing copy only shows up as an agent with no public skills.
@@ -40,6 +44,8 @@ describe("managed sub-agent definitions", () => {
       "COPY .agents/agents/ /opt/agent-canvas/.agents/agents/",
     );
     expect(entrypoint).toContain('AGENTS_AGENTS_DIR="$HOME/.agents/agents"');
+    expect(dockerignore).not.toMatch(/^\.agents\/$/m);
+    expect(dockerignore).toContain(".agents/skills/");
   });
 });
 
