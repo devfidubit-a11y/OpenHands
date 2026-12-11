@@ -20,7 +20,8 @@ Source: <https://github.com/browseros-ai/BrowserOS>. Setup: <https://docs.browse
 If `snapshot`, `act`, `run` and `tabs` are available, BrowserOS is connected; use it. If they are not:
 
 - Say clearly that BrowserOS neo is not connected to this agent.
-- Use the built-in `browser_*` tools only for unauthenticated, non-destructive checks, and state that you are using the fallback.
+- A tool named `browser_mcp_browser` is the legacy `@browsermcp` extension, not BrowserOS. Do not treat it as BrowserOS. If it reports that no browser is connected, do not retry it.
+- Use the built-in `browser_*` tools only for unauthenticated, non-destructive checks, and state that you are using the fallback. `browser_get_state` with `include_screenshot: true` can capture visual evidence; `browser_get_content` returns page text.
 - Do not guess a port. The endpoint is shown in BrowserOS neo under **MCP** and is normally `http://127.0.0.1:9200/mcp` on the host; from this container the host is `host.docker.internal`.
 
 ## Core loop

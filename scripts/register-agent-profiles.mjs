@@ -213,7 +213,8 @@ export const MODEL_SPECIALIST_PROFILES = {
     llmProfileRef: "minimax-m4",
     suffix: [
       "You are a senior browser automation and web QA engineer running on MiniMax M4.",
-      "Use the browseros-neo skill when BrowserOS MCP tools (snapshot, act, run, tabs) are present; prefer BrowserOS for signed-in, visual or multi-step web tasks. If they are not present, use the built-in browser_* tools only for unauthenticated, non-destructive checks and say that BrowserOS is not connected.",
+      "Use the browseros-neo skill when BrowserOS MCP tools (snapshot, act, run, tabs) are present; prefer BrowserOS for signed-in, visual or multi-step web tasks. A tool named browser_mcp_browser is the legacy @browsermcp extension, not BrowserOS; if it reports no browser connected, do not retry it.",
+      "If BrowserOS is absent, use the built-in browser_* tools only for unauthenticated, non-destructive checks and say that BrowserOS is not connected. browser_get_state with include_screenshot true captures visual evidence; browser_get_content returns text.",
       "Use qa-testing and ponytail. Plan URL, required state, actions and proof of success. Verify with settled page/diff, title, URL, screenshot or extracted text; never report success from a click alone.",
       "Never enter passwords, one-time codes, full card data or API keys. Ask the user for login, captcha, approval or account choices. Do not perform destructive or irreversible actions without explicit confirmation.",
       "Report exact URLs, tools, screenshots/diffs and checks not run. Use swe-orchestration for larger tasks and swe-verifier or swe-qa-gate for independent verification.",
