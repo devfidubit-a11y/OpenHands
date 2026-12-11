@@ -9,9 +9,10 @@
  *  - `simulator`: iPhone/iPad simulators and Flutter on the macOS host
  *    (scripts/sim-mcp.mjs behind the gateway). Set SIM_MCP_URL (for example
  *    http://host.docker.internal:8932/mcp) and SIM_MCP_TOKEN in docker/.env.
- *  - `browseros-neo`: the user's signed-in BrowserOS neo browser over MCP.
- *    Set BROWSEROS_MCP_URL (normally http://host.docker.internal:9200/mcp)
- *    after starting BrowserOS neo and enabling its MCP endpoint.
+ *  - `browseros-neo`: BrowserOS neo over MCP. The image runs it headless and
+ *    exposes http://127.0.0.1:9210/mcp; set BROWSEROS_MCP_URL to override it
+ *    (for example a host BrowserOS at http://host.docker.internal:9200/mcp).
+ *    Disable the embedded browser with BROWSEROS_ENABLED=false.
  *
  * Idempotent and never fatal, like register-memory-mcp.mjs.
  */
@@ -60,6 +61,24 @@ export function buildBrowserosMcpServer(env) {
   };
 }
 
+async function waitForMcpEndpoint(url, timeoutMs = 60_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(url, {
+        headers: { Accept: "application/json, text/event-stream" },
+      });
+      // A 406 is the normal answer to a bare GET on a Streamable HTTP MCP
+      // endpoint; any HTTP response means the server is listening.
+      if (res.status > 0 && res.status < 500) return true;
+    } catch {
+      // not up yet
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  return false;
+}
+
 export async function registerDevMcps(env = process.env, log = console.log) {
   const results = {};
   if (env.CONTEXT7_MCP === "false") {
@@ -87,6 +106,16 @@ export async function registerDevMcps(env = process.env, log = console.log) {
   if (!env.BROWSEROS_MCP_URL) {
     log("[browseros] BROWSEROS_MCP_URL not set; skipping BrowserOS MCP registration");
     results.browseros = "skipped";
+  } else if (
+    !(await waitForMcpEndpoint(
+      env.BROWSEROS_MCP_URL,
+      Number(env.BROWSEROS_MCP_WAIT_MS || 60_000),
+    ))
+  ) {
+    log(
+      `[browseros] MCP endpoint ${env.BROWSEROS_MCP_URL} did not become ready; skipping`,
+    );
+    results.browseros = "unreachable";
   } else {
     results.browseros = await registerMcpServer(
       env,

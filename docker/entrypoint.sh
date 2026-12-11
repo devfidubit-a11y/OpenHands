@@ -799,6 +799,36 @@ if wait "$WAIT_PID1"; then
 fi
 wait "$WAIT_PID2"
 
+# ── 3b. Embedded BrowserOS neo (headless MCP browser) ────────────────────────
+# BrowserOS is a real Chromium browser exposed as MCP tools. It runs headless in
+# this container as the runtime user, keeps its profile in the state volume, and
+# listens on 127.0.0.1:9210/mcp. The browser-senior agent uses it for signed-in
+# and visual web work; the built-in browser tools remain the fallback if it
+# crashes. Disable with BROWSEROS_ENABLED=false.
+if [ "${BROWSEROS_ENABLED:-true}" != "false" ] && command -v browserclaw >/dev/null 2>&1; then
+  export BROWSEROS_MCP_URL="${BROWSEROS_MCP_URL:-http://127.0.0.1:9210/mcp}"
+  BROWSEROS_PROFILE_DIR="${BROWSEROS_PROFILE_DIR:-${STATE_DIR}/browseros-profile}"
+  mkdir -p "$BROWSEROS_PROFILE_DIR"
+  log "Starting BrowserOS neo headless on ${BROWSEROS_MCP_URL}..."
+  (
+    child=""
+    trap '[ -n "$child" ] && kill "$child" 2>/dev/null; exit 0' SIGINT SIGTERM
+    while :; do
+      browserclaw --no-sandbox --headless=new --disable-gpu --disable-dev-shm-usage \
+        --ozone-platform=headless --no-first-run --no-default-browser-check \
+        --user-data-dir="$BROWSEROS_PROFILE_DIR" about:blank \
+        >>"${STATE_DIR}/browseros.log" 2>&1 &
+      child=$!
+      wait "$child" || true
+      log_error "BrowserOS neo exited; restarting in 5s"
+      sleep 5 & wait $!
+    done
+  ) &
+  PIDS+=($!)
+else
+  log "BrowserOS neo disabled or not installed; browser agents will use built-in browser tools"
+fi
+
 # ── 4. Start static server (frontend + proxy) ────────────────────────────────
 log "Starting frontend + proxy on port $PORT..."
 

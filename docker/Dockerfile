@@ -164,6 +164,19 @@ RUN rm -rf /root/.cache/uv /root/.cache/pip \
            /home/openhands/.cache/uv /home/openhands/.cache/pip && \
     python -c 'from importlib.metadata import version; from packaging.version import Version; assert Version(version("filelock")) >= Version("4.2.9"), version("filelock")'
 
+# BrowserOS neo runs headless inside the image and exposes its MCP server on
+# 127.0.0.1:9210. The agent canvas entrypoint supervises it; the browser agent
+# uses it through the browseros-neo MCP server.
+ARG BROWSEROS_VERSION=0.52.1.1
+RUN set -eux; \
+    arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
+    case "$arch" in amd64|arm64) ;; *) echo "Unsupported BrowserOS arch: $arch"; exit 1 ;; esac; \
+    curl -fsSL "https://github.com/browseros-ai/BrowserOS/releases/download/browserclaw%2Fv0.52.0/BrowserOS_neo_v${BROWSEROS_VERSION}_${arch}.deb" \
+      -o /tmp/browseros.deb; \
+    dpkg -i /tmp/browseros.deb; \
+    rm -f /tmp/browseros.deb; \
+    test -x /usr/bin/browserclaw
+
 # Copy the frontend build output.
 # react-router.config.ts unpacks build/client/ into build/ for non-Vercel builds.
 COPY --from=frontend-build /build/build /opt/agent-canvas/frontend
