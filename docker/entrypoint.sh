@@ -814,6 +814,12 @@ if [ "${BROWSEROS_ENABLED:-true}" != "false" ] && command -v browserclaw >/dev/n
     child=""
     trap '[ -n "$child" ] && kill "$child" 2>/dev/null; exit 0' SIGINT SIGTERM
     while :; do
+      # A crash or a container recreate can leave Chromium's profile singletons
+      # behind; clear them before each supervised launch. One BrowserOS process
+      # owns this profile inside the container.
+      rm -f "$BROWSEROS_PROFILE_DIR"/SingletonLock \
+            "$BROWSEROS_PROFILE_DIR"/SingletonCookie \
+            "$BROWSEROS_PROFILE_DIR"/SingletonSocket 2>/dev/null || true
       browserclaw --no-sandbox --headless=new --disable-gpu --disable-dev-shm-usage \
         --ozone-platform=headless --no-first-run --no-default-browser-check \
         --user-data-dir="$BROWSEROS_PROFILE_DIR" about:blank \
