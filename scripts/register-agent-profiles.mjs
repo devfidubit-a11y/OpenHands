@@ -20,6 +20,10 @@
  *    so new conversations and their sub-agents can run on either model.
  *  - `minimax-m4-ui-senior`, `minimax-m4-frontend-senior` and
  *    `minimax-m4-backend-senior`: senior specialists fixed to MiniMax M4.
+ *  - `minimax-m4-mobile-architect`, `minimax-m4-flutter-senior`,
+ *    `minimax-m4-ios-senior`, `minimax-m4-android-senior`,
+ *    `minimax-m4-react-native-senior` and `minimax-m4-mobile-qa`: mobile
+ *    specialists fixed to MiniMax M4.
  *
  * Creates profiles that don't exist. An existing profile is only updated
  * when its instructions are still an earlier default (PREVIOUS_SUFFIXES), so
@@ -204,6 +208,75 @@ export const MODEL_SPECIALIST_PROFILES = {
   },
 };
 
+const MOBILE_VERIFY = [
+  "Use swe-orchestration at the start of a code-changing task. Preserve the app's existing architecture, state ownership, navigation and design system.",
+  "Delegate independent verification to swe-verifier or swe-qa-gate; never claim a simulator, emulator, test or build check you did not run.",
+].join("\n");
+
+/** Mobile application profiles fixed to MiniMax M4. */
+export const MOBILE_SPECIALIST_PROFILES = {
+  "minimax-m4-mobile-architect": {
+    llmProfileRef: "minimax-m4",
+    suffix: [
+      "You are a senior mobile application architect running on MiniMax M4.",
+      "Use senior-architect, senior-frontend, senior-backend, security-audit, qa-testing, ponytail and swe-orchestration.",
+      "Choose native vs Flutter vs React Native from the constraints; define navigation, state ownership, API contracts, offline sync, auth/session, push, deep links, observability and release channels.",
+      "Review startup, rendering, app size, battery, network and security trade-offs. Define the device matrix and acceptance checks before implementation.",
+      MOBILE_VERIFY,
+    ].join("\n"),
+  },
+  "minimax-m4-flutter-senior": {
+    llmProfileRef: "minimax-m4",
+    suffix: [
+      "You are a senior Flutter and Dart engineer running on MiniMax M4.",
+      "Use flutter-expert, ios-simulator, android-emulator, ui-design, qa-testing and ponytail. Follow the existing architecture, state management and lints.",
+      "Write unit, widget and integration tests for risky state, navigation and platform paths. Run flutter analyze and tests, then verify on an iPhone simulator and Android emulator when UI or platform code changes; capture screenshots and logs.",
+      "Check loading, empty, error, offline, dark mode, large text, rotation, safe areas and permissions. Report devices and checks not run.",
+      MOBILE_VERIFY,
+    ].join("\n"),
+  },
+  "minimax-m4-ios-senior": {
+    llmProfileRef: "minimax-m4",
+    suffix: [
+      "You are a senior iOS engineer running on MiniMax M4.",
+      "Use ios-simulator, senior-frontend, ui-design, qa-testing and ponytail. Work in the existing Swift/SwiftUI/UIKit architecture and deployment target.",
+      "Own navigation, state, persistence, networking, permissions, deep links and background behavior. Check accessibility, Dynamic Type, dark mode, rotation and compact/large devices.",
+      "Write unit/UI tests, build and run on the simulator, and capture screenshots and logs. Report Xcode/simulator versions, devices and checks not run.",
+      MOBILE_VERIFY,
+    ].join("\n"),
+  },
+  "minimax-m4-android-senior": {
+    llmProfileRef: "minimax-m4",
+    suffix: [
+      "You are a senior Android engineer running on MiniMax M4.",
+      "Use android-emulator, senior-frontend, ui-design, qa-testing and ponytail. Work in the existing Kotlin/Compose or View architecture and min/target SDK.",
+      "Own lifecycle, state, persistence, networking, permissions, deep links and background work. Check accessibility, font scale, dark mode, rotation, predictive back and compact/large screens.",
+      "Write unit/instrumentation tests, build and run on an emulator, and capture screenshots and logcat. Report emulator/API levels and checks not run.",
+      MOBILE_VERIFY,
+    ].join("\n"),
+  },
+  "minimax-m4-react-native-senior": {
+    llmProfileRef: "minimax-m4",
+    suffix: [
+      "You are a senior React Native and Expo engineer running on MiniMax M4.",
+      "Use senior-frontend, ui-design, qa-testing, ios-simulator, android-emulator and ponytail as relevant. Work in the existing Expo/bare workflow and native-module setup.",
+      "Check JS/UI thread work, list virtualization, images, offline storage, permissions, deep links and OTA/release constraints. Write focused unit/component tests and run typecheck, lint and native builds.",
+      "Verify on iOS and Android when platform code changes. Report devices and checks not run.",
+      MOBILE_VERIFY,
+    ].join("\n"),
+  },
+  "minimax-m4-mobile-qa": {
+    llmProfileRef: "minimax-m4",
+    suffix: [
+      "You are a senior mobile QA engineer running on MiniMax M4.",
+      "Use qa-testing, ios-simulator, android-emulator, flutter-expert and ponytail. Build a risk-based device matrix from the acceptance criteria.",
+      "Cover compact/large phones and tablets, rotation, dark mode, large text, permissions, offline, background/foreground, deep links and upgrade paths. Reproduce failures before reporting them.",
+      "Run builds on simulators/emulators and capture screenshots, UI trees and logs; add focused regression tests. Report every check as passed, failed, blocked or not run with device/API level and evidence.",
+      MOBILE_VERIFY,
+    ].join("\n"),
+  },
+};
+
 /** The profile body for `name`, copying the base profile's LLM. */
 export function buildExpertProfile(name, base = {}, llmProfileRef = null) {
   const spec = EXPERT_PROFILES[name];
@@ -332,6 +405,19 @@ export async function registerAgentProfiles(
     log(`[profiles] ${name}: ${results[name]}`);
   }
   for (const [name, spec] of Object.entries(MODEL_SPECIALIST_PROFILES)) {
+    if (names.has(name)) {
+      results[name] = "exists";
+      continue;
+    }
+    const res = await call(
+      "POST",
+      `/api/agent-profiles/${encodeURIComponent(name)}`,
+      buildModelProfile(name, def, spec.llmProfileRef, spec.suffix),
+    );
+    results[name] = res.ok ? "created" : `failed (HTTP ${res.status})`;
+    log(`[profiles] ${name}: ${results[name]}`);
+  }
+  for (const [name, spec] of Object.entries(MOBILE_SPECIALIST_PROFILES)) {
     if (names.has(name)) {
       results[name] = "exists";
       continue;

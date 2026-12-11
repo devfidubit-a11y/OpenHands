@@ -23,6 +23,7 @@ import {
   EXPERT_PROFILES,
   MODEL_PROFILES,
   MODEL_SPECIALIST_PROFILES,
+  MOBILE_SPECIALIST_PROFILES,
   PREVIOUS_SUFFIXES,
   buildExpertProfile,
   buildModelProfile,
@@ -443,6 +444,12 @@ describe("dev MCPs and expert profiles", () => {
         "minimax-m4-ui-senior": "created",
         "minimax-m4-frontend-senior": "created",
         "minimax-m4-backend-senior": "created",
+        "minimax-m4-mobile-architect": "created",
+        "minimax-m4-flutter-senior": "created",
+        "minimax-m4-ios-senior": "created",
+        "minimax-m4-android-senior": "created",
+        "minimax-m4-react-native-senior": "created",
+        "minimax-m4-mobile-qa": "created",
         "claude-code": "created",
       });
       expect(posted).toEqual([
@@ -459,6 +466,12 @@ describe("dev MCPs and expert profiles", () => {
         "minimax-m4-ui-senior",
         "minimax-m4-frontend-senior",
         "minimax-m4-backend-senior",
+        "minimax-m4-mobile-architect",
+        "minimax-m4-flutter-senior",
+        "minimax-m4-ios-senior",
+        "minimax-m4-android-senior",
+        "minimax-m4-react-native-senior",
+        "minimax-m4-mobile-qa",
         "claude-code",
       ]);
       expect(claudeProfile).toMatchObject({
@@ -510,6 +523,14 @@ describe("model-specific agent profiles", () => {
       "minimax-m4-ui-senior",
       "minimax-m4-frontend-senior",
       "minimax-m4-backend-senior",
+    ]);
+    expect(Object.keys(MOBILE_SPECIALIST_PROFILES)).toEqual([
+      "minimax-m4-mobile-architect",
+      "minimax-m4-flutter-senior",
+      "minimax-m4-ios-senior",
+      "minimax-m4-android-senior",
+      "minimax-m4-react-native-senior",
+      "minimax-m4-mobile-qa",
     ]);
     expect(
       buildModelProfile("minimax-m4-ui-senior", {}, "minimax-m4", "senior UI"),

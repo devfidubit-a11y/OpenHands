@@ -96,14 +96,16 @@ Use the repository's own commands; these are defaults only.
 | Python backend | backend-senior, qa-engineer | code-quality-gate, qa-testing, security-audit | pytest, ruff, mypy, migrations |
 | Node/TS backend | backend-senior, qa-engineer | code-quality-gate, qa-testing, security-audit | npm/pnpm test, eslint, tsc, contract tests |
 | React/Next/Vue frontend | frontend-senior, ui-senior, design-ui-implementer | component-design-patterns, ui-design, ux-design, impeccable | vitest/jest, playwright, eslint, tsc, a11y |
-| Flutter/Dart | flutter-expert, mobile-qa | flutter-expert, qa-testing | flutter analyze/test, simulator screenshots |
+| Flutter/Dart | flutter-senior, mobile-qa-senior | flutter-expert, qa-testing | flutter analyze/test, simulator screenshots |
+| Swift/iOS | ios-senior, mobile-qa-senior | ios-simulator, qa-testing | xcodebuild test, simulator checks |
+| Kotlin/Android | android-senior, mobile-qa-senior | android-emulator, qa-testing | gradle test, emulator checks |
+| React Native/Expo | react-native-senior, mobile-qa-senior | senior-frontend, qa-testing | jest, typecheck, native builds |
 | Go | senior-backend, qa-engineer | code-quality-gate, qa-testing | go test ./..., go vet, race |
 | Rust | senior-backend, qa-engineer | code-quality-gate, qa-testing | cargo test, clippy, fmt |
 | Ruby/Rails | senior-backend, qa-engineer | code-quality-gate, qa-testing | rspec, rubocop, brakeman, migrations |
 | Java/Kotlin | senior-backend, qa-engineer | code-quality-gate, qa-testing | gradle/maven test, static analysis |
 | C#/.NET | senior-backend, qa-engineer | code-quality-gate, qa-testing | dotnet test, format, analyzers |
 | PHP | senior-backend, qa-engineer | code-quality-gate, qa-testing | phpunit, phpstan, cs-fixer |
-| Swift/iOS | ios-simulator, mobile-qa | ios-simulator, qa-testing | xcodebuild test, simulator checks |
 | Security-sensitive | security-auditor, code-reviewer | security-audit, code-scans | authz tests, secret scan, threat checks |
 | Performance | performance-optimizer, qa-engineer | latency-optimizer, code-scans | baseline, profile, before/after |
 | CI/deploy | senior-devops, ci-watcher | fix-ci, loop-on-ci, release-it | pipeline, smoke tests, rollout check |
@@ -111,6 +113,8 @@ Use the repository's own commands; these are defaults only.
 Always add `swe-verifier` before finishing. Add `code-reviewer` for auth, payments, data, money, security or public APIs. Add `thermo-nuclear-code-quality-review` for large diffs, new abstractions or files approaching 1k lines.
 
 `ui-senior`, `frontend-senior` and `backend-senior` are global subagents fixed to MiniMax M4. They use the repository skills above, so an orchestrator can delegate a specialist lane to a second model without changing the parent conversation's model.
+
+For mobile apps, use the global MiniMax M4 subagents `mobile-architect`, `flutter-senior`, `ios-senior`, `android-senior`, `react-native-senior` and `mobile-qa-senior`. They cover platform choice, native and cross-platform implementation, and simulator/emulator QA.
 
 ## 5. How much to use
 
