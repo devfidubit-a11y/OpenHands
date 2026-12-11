@@ -26,7 +26,9 @@ ready. In OpenHands the tools are prefixed, for example
 - Subagent: `browser-senior` (`model: minimax-m4`)
 - Skill: `browseros-neo` (BrowserOS also installs its own copy at startup)
 
-Prefer BrowserOS for signed-in, visual or multi-step web work. The built-in
+Prefer BrowserOS for browser, visual or multi-step web work. The embedded
+container profile is fresh, so it is not signed into the user's accounts; use
+a host BrowserOS endpoint for tasks that need the real sessions. The built-in
 `browser_*` tools remain the fallback for unauthenticated, non-destructive
 checks if BrowserOS is unavailable.
 
