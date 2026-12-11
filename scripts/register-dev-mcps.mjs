@@ -57,7 +57,7 @@ export function buildBrowserosMcpServer(env) {
     // BrowserOS waits on real pages, logins and human hand-offs.
     timeout: Number(env.BROWSEROS_MCP_TIMEOUT_MS || 120_000),
     description:
-      "BrowserOS neo: the user's signed-in Chromium browser over MCP (snapshot, act, run, navigate, tabs, read, screenshot, download, upload, human help). Prefer it for signed-in or visual web tasks.",
+      "BrowserOS neo: Chromium browser over MCP (snapshot, act, run, navigate, tabs, read, screenshot, download, upload, human help). The embedded container profile is fresh; a host endpoint may be signed in. Prefer it for browser and visual web tasks.",
   };
 }
 
