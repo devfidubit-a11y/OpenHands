@@ -22,6 +22,7 @@ import {
 import {
   EXPERT_PROFILES,
   MODEL_PROFILES,
+  MODEL_SPECIALIST_PROFILES,
   PREVIOUS_SUFFIXES,
   buildExpertProfile,
   buildModelProfile,
@@ -439,6 +440,9 @@ describe("dev MCPs and expert profiles", () => {
         "security-auditor": "created",
         "deepseek-v4.1-flash-1017": "created",
         "minimax-m4": "created",
+        "minimax-m4-ui-senior": "created",
+        "minimax-m4-frontend-senior": "created",
+        "minimax-m4-backend-senior": "created",
         "claude-code": "created",
       });
       expect(posted).toEqual([
@@ -452,6 +456,9 @@ describe("dev MCPs and expert profiles", () => {
         "security-auditor",
         "deepseek-v4.1-flash-1017",
         "minimax-m4",
+        "minimax-m4-ui-senior",
+        "minimax-m4-frontend-senior",
+        "minimax-m4-backend-senior",
         "claude-code",
       ]);
       expect(claudeProfile).toMatchObject({
@@ -499,5 +506,17 @@ describe("model-specific agent profiles", () => {
       "deepseek-v4.1-flash-1017",
       "minimax-m4",
     ]);
+    expect(Object.keys(MODEL_SPECIALIST_PROFILES)).toEqual([
+      "minimax-m4-ui-senior",
+      "minimax-m4-frontend-senior",
+      "minimax-m4-backend-senior",
+    ]);
+    expect(
+      buildModelProfile("minimax-m4-ui-senior", {}, "minimax-m4", "senior UI"),
+    ).toMatchObject({
+      name: "minimax-m4-ui-senior",
+      llm_profile_ref: "minimax-m4",
+      system_message_suffix: "senior UI",
+    });
   });
 });

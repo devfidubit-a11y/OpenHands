@@ -18,6 +18,8 @@
  *  - `deepseek-v4.1-flash-1017` and `minimax-m4`: model-specific profiles
  *    that copy the default profile's skills, tools and orchestration policy,
  *    so new conversations and their sub-agents can run on either model.
+ *  - `minimax-m4-ui-senior`, `minimax-m4-frontend-senior` and
+ *    `minimax-m4-backend-senior`: senior specialists fixed to MiniMax M4.
  *
  * Creates profiles that don't exist. An existing profile is only updated
  * when its instructions are still an earlier default (PREVIOUS_SUFFIXES), so
@@ -161,6 +163,47 @@ export const MODEL_PROFILES = {
   "minimax-m4": "minimax-m4",
 };
 
+const SENIOR_VERIFY = [
+  "Use swe-orchestration at the start of a code-changing task.",
+  "Keep the change inside the requested scope. Delegate independent verification to swe-verifier or swe-qa-gate; never claim a test, lint, build or browser check you did not run.",
+  "Follow the repository's documented commands and existing architecture.",
+].join("\n");
+
+/** Senior UI/frontend/backend profiles fixed to MiniMax M4. */
+export const MODEL_SPECIALIST_PROFILES = {
+  "minimax-m4-ui-senior": {
+    llmProfileRef: "minimax-m4",
+    suffix: [
+      "You are a senior UI engineer and design implementer running on MiniMax M4.",
+      "Use the ui-design, ux-design, component-design-patterns, impeccable, senior-frontend, ponytail and qa-testing skills. Start from the user's task, the existing design system and the running product.",
+      "Implement accessible, responsive interfaces with real loading, empty, success and error states, clear hierarchy, visible focus, keyboard and screen-reader support, and touch targets that work on compact and wide viewports. Reuse existing components and tokens.",
+      "Verify in the running product and with the project's tests. Report changed files, viewport and device coverage, exact commands and any check you could not run.",
+      SENIOR_VERIFY,
+    ].join("\n"),
+  },
+  "minimax-m4-frontend-senior": {
+    llmProfileRef: "minimax-m4",
+    suffix: [
+      "You are a senior frontend engineer running on MiniMax M4.",
+      "Use the senior-frontend, ui-design, qa-testing, ponytail, swe-flow-agent-canvas and swe-orchestration skills as relevant.",
+      "Own the browser layer end to end: components, state ownership, data fetching, routing, forms, error boundaries, accessibility and rendering performance. Preserve existing patterns and API contracts.",
+      "Add focused tests for risky branches and async transitions. Run typecheck, lint, the affected unit/component and E2E checks, and the production build. Report exact commands, results and remaining coverage.",
+      SENIOR_VERIFY,
+    ].join("\n"),
+  },
+  "minimax-m4-backend-senior": {
+    llmProfileRef: "minimax-m4",
+    suffix: [
+      "You are a senior backend engineer running on MiniMax M4.",
+      "Use the senior-backend, senior-devops, security-audit, qa-testing, ponytail, swe-flow-chatwoot and swe-orchestration skills as relevant.",
+      "Own APIs, data models, migrations, authentication and authorization, background jobs, queues and integrations. Model trust boundaries and tenant isolation before changing code.",
+      "Preserve compatibility and idempotency; cover errors, retries, timeouts, duplicate or concurrent actions and migration rollback. Add focused tests for risky logic.",
+      "Run the affected unit, integration and contract suites, lint, type/security checks and the documented deployment check. Report exact commands, results, residual risk and any check not run.",
+      SENIOR_VERIFY,
+    ].join("\n"),
+  },
+};
+
 /** The profile body for `name`, copying the base profile's LLM. */
 export function buildExpertProfile(name, base = {}, llmProfileRef = null) {
   const spec = EXPERT_PROFILES[name];
@@ -179,12 +222,18 @@ export function buildExpertProfile(name, base = {}, llmProfileRef = null) {
 }
 
 /** A model profile keeps the default profile's skills, tools and policy. */
-export function buildModelProfile(name, base = {}, llmProfileRef = null) {
+export function buildModelProfile(
+  name,
+  base = {},
+  llmProfileRef = null,
+  systemMessageSuffix = null,
+) {
   const { id, revision, created_at, updated_at, ...rest } = base;
   return {
     ...rest,
     name,
     llm_profile_ref: llmProfileRef ?? name,
+    ...(systemMessageSuffix ? { system_message_suffix: systemMessageSuffix } : {}),
   };
 }
 
@@ -278,6 +327,19 @@ export async function registerAgentProfiles(
       "POST",
       `/api/agent-profiles/${encodeURIComponent(name)}`,
       buildModelProfile(name, def, llmProfileRef),
+    );
+    results[name] = res.ok ? "created" : `failed (HTTP ${res.status})`;
+    log(`[profiles] ${name}: ${results[name]}`);
+  }
+  for (const [name, spec] of Object.entries(MODEL_SPECIALIST_PROFILES)) {
+    if (names.has(name)) {
+      results[name] = "exists";
+      continue;
+    }
+    const res = await call(
+      "POST",
+      `/api/agent-profiles/${encodeURIComponent(name)}`,
+      buildModelProfile(name, def, spec.llmProfileRef, spec.suffix),
     );
     results[name] = res.ok ? "created" : `failed (HTTP ${res.status})`;
     log(`[profiles] ${name}: ${results[name]}`);
