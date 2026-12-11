@@ -93,9 +93,9 @@ Use the repository's own commands; these are defaults only.
 
 | Stack | Agents | Core skills | Typical checks |
 |---|---|---|---|
-| Python backend | senior-backend, qa-engineer | code-quality-gate, qa-testing, security-audit | pytest, ruff, mypy, migrations |
-| Node/TS backend | senior-backend, qa-engineer | code-quality-gate, qa-testing, security-audit | npm/pnpm test, eslint, tsc, contract tests |
-| React/Next/Vue frontend | senior-frontend, design-ui-implementer | component-design-patterns, ui-design, ux-design, impeccable | vitest/jest, playwright, eslint, tsc, a11y |
+| Python backend | backend-senior, qa-engineer | code-quality-gate, qa-testing, security-audit | pytest, ruff, mypy, migrations |
+| Node/TS backend | backend-senior, qa-engineer | code-quality-gate, qa-testing, security-audit | npm/pnpm test, eslint, tsc, contract tests |
+| React/Next/Vue frontend | frontend-senior, ui-senior, design-ui-implementer | component-design-patterns, ui-design, ux-design, impeccable | vitest/jest, playwright, eslint, tsc, a11y |
 | Flutter/Dart | flutter-expert, mobile-qa | flutter-expert, qa-testing | flutter analyze/test, simulator screenshots |
 | Go | senior-backend, qa-engineer | code-quality-gate, qa-testing | go test ./..., go vet, race |
 | Rust | senior-backend, qa-engineer | code-quality-gate, qa-testing | cargo test, clippy, fmt |
@@ -109,6 +109,8 @@ Use the repository's own commands; these are defaults only.
 | CI/deploy | senior-devops, ci-watcher | fix-ci, loop-on-ci, release-it | pipeline, smoke tests, rollout check |
 
 Always add `swe-verifier` before finishing. Add `code-reviewer` for auth, payments, data, money, security or public APIs. Add `thermo-nuclear-code-quality-review` for large diffs, new abstractions or files approaching 1k lines.
+
+`ui-senior`, `frontend-senior` and `backend-senior` are global subagents fixed to MiniMax M4. They use the repository skills above, so an orchestrator can delegate a specialist lane to a second model without changing the parent conversation's model.
 
 ## 5. How much to use
 
