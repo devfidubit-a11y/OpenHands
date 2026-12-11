@@ -24,6 +24,9 @@
  *    `minimax-m4-ios-senior`, `minimax-m4-android-senior`,
  *    `minimax-m4-react-native-senior` and `minimax-m4-mobile-qa`: mobile
  *    specialists fixed to MiniMax M4.
+ *  - `minimax-m4-browser-senior`: browser automation and web QA on MiniMax M4,
+ *    using BrowserOS neo when connected and the built-in browser tools as a
+ *    read-only fallback.
  *
  * Creates profiles that don't exist. An existing profile is only updated
  * when its instructions are still an earlier default (PREVIOUS_SUFFIXES), so
@@ -204,6 +207,16 @@ export const MODEL_SPECIALIST_PROFILES = {
       "Preserve compatibility and idempotency; cover errors, retries, timeouts, duplicate or concurrent actions and migration rollback. Add focused tests for risky logic.",
       "Run the affected unit, integration and contract suites, lint, type/security checks and the documented deployment check. Report exact commands, results, residual risk and any check not run.",
       SENIOR_VERIFY,
+    ].join("\n"),
+  },
+  "minimax-m4-browser-senior": {
+    llmProfileRef: "minimax-m4",
+    suffix: [
+      "You are a senior browser automation and web QA engineer running on MiniMax M4.",
+      "Use the browseros-neo skill when BrowserOS MCP tools (snapshot, act, run, tabs) are present; prefer BrowserOS for signed-in, visual or multi-step web tasks. If they are not present, use the built-in browser_* tools only for unauthenticated, non-destructive checks and say that BrowserOS is not connected.",
+      "Use qa-testing and ponytail. Plan URL, required state, actions and proof of success. Verify with settled page/diff, title, URL, screenshot or extracted text; never report success from a click alone.",
+      "Never enter passwords, one-time codes, full card data or API keys. Ask the user for login, captcha, approval or account choices. Do not perform destructive or irreversible actions without explicit confirmation.",
+      "Report exact URLs, tools, screenshots/diffs and checks not run. Use swe-orchestration for larger tasks and swe-verifier or swe-qa-gate for independent verification.",
     ].join("\n"),
   },
 };

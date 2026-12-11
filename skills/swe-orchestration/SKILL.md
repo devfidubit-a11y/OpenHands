@@ -100,6 +100,7 @@ Use the repository's own commands; these are defaults only.
 | Swift/iOS | ios-senior, mobile-qa-senior | ios-simulator, qa-testing | xcodebuild test, simulator checks |
 | Kotlin/Android | android-senior, mobile-qa-senior | android-emulator, qa-testing | gradle test, emulator checks |
 | React Native/Expo | react-native-senior, mobile-qa-senior | senior-frontend, qa-testing | jest, typecheck, native builds |
+| Browser automation/QA | browser-senior | browseros-neo, qa-testing | snapshot/act/run, screenshots, console/network |
 | Go | senior-backend, qa-engineer | code-quality-gate, qa-testing | go test ./..., go vet, race |
 | Rust | senior-backend, qa-engineer | code-quality-gate, qa-testing | cargo test, clippy, fmt |
 | Ruby/Rails | senior-backend, qa-engineer | code-quality-gate, qa-testing | rspec, rubocop, brakeman, migrations |
@@ -115,6 +116,8 @@ Always add `swe-verifier` before finishing. Add `code-reviewer` for auth, paymen
 `ui-senior`, `frontend-senior` and `backend-senior` are global subagents fixed to MiniMax M4. They use the repository skills above, so an orchestrator can delegate a specialist lane to a second model without changing the parent conversation's model.
 
 For mobile apps, use the global MiniMax M4 subagents `mobile-architect`, `flutter-senior`, `ios-senior`, `android-senior`, `react-native-senior` and `mobile-qa-senior`. They cover platform choice, native and cross-platform implementation, and simulator/emulator QA.
+
+For signed-in or visual web work, use the global `browser-senior` subagent. It prefers BrowserOS neo when its MCP tools are connected and otherwise uses the built-in browser tools for unauthenticated, non-destructive checks.
 
 ## 5. How much to use
 

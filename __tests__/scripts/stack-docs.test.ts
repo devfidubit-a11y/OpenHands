@@ -15,6 +15,7 @@ import {
   queueReleases,
 } from "../../scripts/stack-release-history.mjs";
 import {
+  buildBrowserosMcpServer,
   buildContext7Server,
   buildSimMcpServer,
   // @ts-expect-error -- plain ESM script without type declarations
@@ -257,7 +258,7 @@ describe("stack docs watcher", () => {
 });
 
 describe("dev MCPs and expert profiles", () => {
-  it("registers Context7 and the simulator with optional bearer auth", () => {
+  it("builds Context7, simulator and BrowserOS MCP entries", () => {
     expect(buildContext7Server({})).toMatchObject({
       url: "https://mcp.context7.com/mcp",
       transport: "http",
@@ -276,6 +277,14 @@ describe("dev MCPs and expert profiles", () => {
       auth: { strategy: "bearer", value: "t" },
     });
     expect(sim.timeout).toBeGreaterThanOrEqual(1_800_000);
+    const browseros = buildBrowserosMcpServer({
+      BROWSEROS_MCP_URL: "http://host.docker.internal:9200/mcp",
+    });
+    expect(browseros).toMatchObject({
+      url: "http://host.docker.internal:9200/mcp",
+      transport: "http",
+    });
+    expect(browseros.timeout).toBeGreaterThanOrEqual(120_000);
   });
 
   it("builds the expert profiles on the default profile's LLM", () => {
@@ -444,6 +453,7 @@ describe("dev MCPs and expert profiles", () => {
         "minimax-m4-ui-senior": "created",
         "minimax-m4-frontend-senior": "created",
         "minimax-m4-backend-senior": "created",
+        "minimax-m4-browser-senior": "created",
         "minimax-m4-mobile-architect": "created",
         "minimax-m4-flutter-senior": "created",
         "minimax-m4-ios-senior": "created",
@@ -466,6 +476,7 @@ describe("dev MCPs and expert profiles", () => {
         "minimax-m4-ui-senior",
         "minimax-m4-frontend-senior",
         "minimax-m4-backend-senior",
+        "minimax-m4-browser-senior",
         "minimax-m4-mobile-architect",
         "minimax-m4-flutter-senior",
         "minimax-m4-ios-senior",
@@ -523,6 +534,7 @@ describe("model-specific agent profiles", () => {
       "minimax-m4-ui-senior",
       "minimax-m4-frontend-senior",
       "minimax-m4-backend-senior",
+      "minimax-m4-browser-senior",
     ]);
     expect(Object.keys(MOBILE_SPECIALIST_PROFILES)).toEqual([
       "minimax-m4-mobile-architect",

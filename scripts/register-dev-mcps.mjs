@@ -9,6 +9,9 @@
  *  - `simulator`: iPhone/iPad simulators and Flutter on the macOS host
  *    (scripts/sim-mcp.mjs behind the gateway). Set SIM_MCP_URL (for example
  *    http://host.docker.internal:8932/mcp) and SIM_MCP_TOKEN in docker/.env.
+ *  - `browseros-neo`: the user's signed-in BrowserOS neo browser over MCP.
+ *    Set BROWSEROS_MCP_URL (normally http://host.docker.internal:9200/mcp)
+ *    after starting BrowserOS neo and enabling its MCP endpoint.
  *
  * Idempotent and never fatal, like register-memory-mcp.mjs.
  */
@@ -46,6 +49,17 @@ export function buildSimMcpServer(env) {
   return entry;
 }
 
+export function buildBrowserosMcpServer(env) {
+  return {
+    url: env.BROWSEROS_MCP_URL,
+    transport: "http",
+    // BrowserOS waits on real pages, logins and human hand-offs.
+    timeout: Number(env.BROWSEROS_MCP_TIMEOUT_MS || 120_000),
+    description:
+      "BrowserOS neo: the user's signed-in Chromium browser over MCP (snapshot, act, run, navigate, tabs, read, screenshot, download, upload, human help). Prefer it for signed-in or visual web tasks.",
+  };
+}
+
 export async function registerDevMcps(env = process.env, log = console.log) {
   const results = {};
   if (env.CONTEXT7_MCP === "false") {
@@ -68,6 +82,17 @@ export async function registerDevMcps(env = process.env, log = console.log) {
       "simulator",
       buildSimMcpServer(env),
       { log, tag: "simulator" },
+    );
+  }
+  if (!env.BROWSEROS_MCP_URL) {
+    log("[browseros] BROWSEROS_MCP_URL not set; skipping BrowserOS MCP registration");
+    results.browseros = "skipped";
+  } else {
+    results.browseros = await registerMcpServer(
+      env,
+      "browseros-neo",
+      buildBrowserosMcpServer(env),
+      { log, tag: "browseros" },
     );
   }
   return results;
