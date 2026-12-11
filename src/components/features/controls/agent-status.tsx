@@ -6,7 +6,7 @@ import {
 import { useChatProgress } from "#/context/chat-progress-context";
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, RefreshCw } from "lucide-react";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { getStatusCode } from "#/utils/status";
 import { ChatStopButton } from "../chat/chat-stop-button";
@@ -112,8 +112,17 @@ export function AgentStatus({
     !shouldShownAgentError &&
     (curAgentState === AgentState.STOPPED ||
       curAgentState === AgentState.PAUSED);
+  // A failed/resumed agent can continue with the current model route. Make the
+  // error status actionable instead of a dead red icon: the user can retry the
+  // turn without leaving the conversation or changing models again.
+  const shouldShownAgentRetry =
+    !isLaunching &&
+    !isLoading &&
+    (curAgentState === AgentState.ERROR ||
+      curAgentState === AgentState.RATE_LIMITED);
   const isInteractive =
-    !isLoading && (shouldShownAgentStop || shouldShownAgentResume);
+    !isLoading &&
+    (shouldShownAgentStop || shouldShownAgentResume || shouldShownAgentRetry);
   const compactStatus =
     compact || (progressInChat && (isLoading || shouldShownAgentStop));
   const isDoneStatus =
@@ -202,12 +211,27 @@ export function AgentStatus({
             disabled={disabled}
           />
         )}
-        {!isLoading && shouldShownAgentError && (
-          <CircleErrorIcon
-            className="w-4 h-4 text-current"
-            data-testid="circle-error-icon"
-          />
+        {!isLoading && shouldShownAgentError && shouldShownAgentRetry && (
+          <button
+            type="button"
+            onClick={handleResumeAgent}
+            disabled={disabled}
+            data-testid="agent-error-retry"
+            aria-label={t(I18nKey.BUTTON$RETRY)}
+            title={t(I18nKey.BUTTON$RETRY)}
+            className="flex cursor-pointer items-center justify-center disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <RefreshCw className="w-4 h-4 text-current" aria-hidden />
+          </button>
         )}
+        {!isLoading &&
+          shouldShownAgentError &&
+          !shouldShownAgentRetry && (
+            <CircleErrorIcon
+              className="w-4 h-4 text-current"
+              data-testid="circle-error-icon"
+            />
+          )}
         {!isLoading &&
           !shouldShownAgentStop &&
           !shouldShownAgentResume &&

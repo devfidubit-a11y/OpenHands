@@ -401,6 +401,26 @@ describe("AgentStatus", () => {
       label: "rate limiting",
       scenario: { agentState: AgentState.RATE_LIMITED },
     },
+  ])("allows retrying after $label", ({ scenario }) => {
+    const { handleResumeAgent } = renderAgentStatus(scenario);
+
+    const retryButton = screen.getByTestId("agent-error-retry");
+    expect(retryButton).toHaveAccessibleName(I18nKey.BUTTON$RETRY);
+    expect(retryButton).toBeEnabled();
+    expect(retryButton.parentElement).toHaveClass("cursor-pointer");
+    expect(screen.queryByTestId("circle-error-icon")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("agent-loading-spinner"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("stop-button")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("play-button")).not.toBeInTheDocument();
+
+    fireEvent.click(retryButton);
+
+    expect(handleResumeAgent).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
     {
       label: "a closed websocket",
       scenario: { webSocketStatus: "CLOSED" as const },
@@ -412,10 +432,11 @@ describe("AgentStatus", () => {
         webSocketStatus: "CONNECTING" as const,
       },
     },
-  ])("shows an error indicator for $label", ({ scenario }) => {
+  ])("shows a non-interactive error indicator for $label", ({ scenario }) => {
     renderAgentStatus(scenario);
 
     expect(screen.getByTestId("circle-error-icon")).toBeInTheDocument();
+    expect(screen.queryByTestId("agent-error-retry")).not.toBeInTheDocument();
     expect(
       screen.queryByTestId("agent-loading-spinner"),
     ).not.toBeInTheDocument();
