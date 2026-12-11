@@ -557,6 +557,12 @@ if command -v graphify >/dev/null 2>&1; then
     log "WARNING: graphify skill install failed"
   fi
 fi
+AGENTS_AGENTS_DIR="$HOME/.agents/agents"
+if [ -d /opt/agent-canvas/.agents/agents ]; then
+  mkdir -p "$AGENTS_AGENTS_DIR"
+  cp -f /opt/agent-canvas/.agents/agents/*.md "$AGENTS_AGENTS_DIR"/ || \
+    log "WARNING: could not install managed sub-agent definitions"
+fi
 
 # Git and GitHub for the feature-branch-pr skill. The gh login lives in the
 # state volume (GH_CONFIG_DIR), so `gh auth login` survives restarts; GH_TOKEN

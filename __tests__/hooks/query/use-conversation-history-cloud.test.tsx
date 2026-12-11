@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { HttpError } from "@openhands/typescript-client";
-import { useConversationHistory } from "#/hooks/query/use-conversation-history";
+import {
+  INITIAL_HISTORY_PAGE_SIZE,
+  useConversationHistory,
+} from "#/hooks/query/use-conversation-history";
 import { ActiveBackendProvider } from "#/contexts/active-backend-context";
 import {
   __resetActiveStoreForTests,
@@ -96,7 +99,7 @@ describe("Cloud initial history recovery", () => {
       events: [oldest, newest],
       hasMore: true,
       nextPageId: "older-page",
-      afterSeq: 69,
+      afterSeq: 120 - 1 - INITIAL_HISTORY_PAGE_SIZE,
     });
     expect(displayErrorToast).not.toHaveBeenCalled();
   });

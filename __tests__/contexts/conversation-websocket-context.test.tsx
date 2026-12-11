@@ -20,6 +20,7 @@ import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { useGoalStore } from "#/stores/goal-store";
 import { ExecutionStatus } from "#/types/agent-server/core";
 import { useUserConversation } from "#/hooks/query/use-user-conversation";
+import { INITIAL_HISTORY_PAGE_SIZE } from "#/hooks/query/use-conversation-history";
 import { useWebSocket } from "#/hooks/use-websocket";
 import { useLoadOlderEvents } from "#/hooks/use-load-older-events";
 import EventService from "#/api/event-service/event-service.api";
@@ -297,7 +298,7 @@ describe("ConversationWebSocketProvider — conversation-scoped event store", ()
       await act(async () => resolveCount(80));
       await waitFor(() => expect(wsCapture.mainOptions).not.toBeNull());
       expect(resolveQueryParams(wsCapture.mainOptions)).toEqual({
-        after_seq: "29",
+        after_seq: String(80 - 1 - INITIAL_HISTORY_PAGE_SIZE),
       });
       expect(eventIds()).toEqual([first.id, later.id]);
     } finally {

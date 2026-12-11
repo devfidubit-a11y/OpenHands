@@ -143,9 +143,8 @@ RUN if command -v apt-get >/dev/null 2>&1; then \
 # to dodge an openai conflict (#17531). filelock 4.2.9 is the first patched
 # release; require at least that and let the SDK raise the floor (1.65 needs
 # >=4.2.12, 1.66 needs >=4.3.1). An exact pin makes every SDK bump unresolvable.
-RUN sdk_version="${AGENT_SERVER_SDK_VERSION:-${AGENT_SERVER_VERSION}}" && \
-    uv pip install --system --no-cache "openhands-automation==${AUTOMATION_VERSION}" "openhands-tools==${sdk_version}" "openhands-agent-server==${sdk_version}" "filelock>=4.2.9" \
-    || { sdk_version="${AGENT_SERVER_SDK_VERSION:-${AGENT_SERVER_VERSION}}" && pip install --no-cache-dir "openhands-automation==${AUTOMATION_VERSION}" "openhands-tools==${sdk_version}" "openhands-agent-server==${sdk_version}" "filelock>=4.2.9"; }
+RUN uv pip install --system --no-cache "openhands-automation==${AUTOMATION_VERSION}" "openhands-tools==${AGENT_SERVER_SDK_VERSION:-${AGENT_SERVER_VERSION}}" "openhands-agent-server==${AGENT_SERVER_SDK_VERSION:-${AGENT_SERVER_VERSION}}" "filelock>=4.2.9" \
+    || pip install --no-cache-dir "openhands-automation==${AUTOMATION_VERSION}" "openhands-tools==${AGENT_SERVER_SDK_VERSION:-${AGENT_SERVER_VERSION}}" "openhands-agent-server==${AGENT_SERVER_SDK_VERSION:-${AGENT_SERVER_VERSION}}" "filelock>=4.2.9"
 
 RUN if [ -n "${AGENT_SERVER_SDK_GIT_REF}" ]; then \
       BASE_GIT_URL="git+${AGENT_SERVER_SDK_GIT_REPO}@${AGENT_SERVER_SDK_GIT_REF}" && \
@@ -172,6 +171,9 @@ COPY --from=frontend-build /build/build /opt/agent-canvas/frontend
 # Copy the static-server scripts and their production runtime deps.
 COPY scripts/static-server.mjs /opt/agent-canvas/static-server.mjs
 COPY scripts/bind-host.mjs /opt/agent-canvas/bind-host.mjs
+COPY scripts/feature-policy.mjs /opt/agent-canvas/feature-policy.mjs
+# feature-policy.mjs reads ../config/features.json relative to itself.
+COPY config/features.json /opt/config/features.json
 COPY scripts/proxy-utils.mjs /opt/agent-canvas/proxy-utils.mjs
 # static-server.mjs mounts the MARS web bridge, which pulls in these modules.
 COPY scripts/http-body.mjs /opt/agent-canvas/http-body.mjs
@@ -180,6 +182,7 @@ COPY scripts/mars-tunnel-bridge.mjs /opt/agent-canvas/mars-tunnel-bridge.mjs
 COPY scripts/mars-api.mjs /opt/agent-canvas/mars-api.mjs
 COPY scripts/mars-credentials.mjs /opt/agent-canvas/mars-credentials.mjs
 COPY scripts/mars-secret-store.mjs /opt/agent-canvas/mars-secret-store.mjs
+COPY scripts/mars-lock-file.mjs /opt/agent-canvas/mars-lock-file.mjs
 COPY scripts/mars-oauth.mjs /opt/agent-canvas/mars-oauth.mjs
 COPY scripts/mars-session.mjs /opt/agent-canvas/mars-session.mjs
 COPY scripts/tunnel-client.mjs /opt/agent-canvas/tunnel-client.mjs
@@ -258,6 +261,8 @@ RUN printf '#!/bin/sh\nexec node /opt/agent-canvas/safe-branch.mjs "$@"\n' > /us
     chmod 755 /usr/local/bin/safe-branch
 # Extra agent skills, synced into the agents' skill dirs at start.
 COPY skills/ /opt/agent-canvas/skills/
+# Managed sub-agent definitions (TaskTool agents) read from ~/.agents/agents.
+COPY .agents/agents/ /opt/agent-canvas/.agents/agents/
 
 # Persisted conversations created before the client_tools migration still
 # import canvas_ui_tool by qualname. Keep the compatibility module available;

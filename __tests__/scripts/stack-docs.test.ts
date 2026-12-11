@@ -21,8 +21,10 @@ import {
 } from "../../scripts/register-dev-mcps.mjs";
 import {
   EXPERT_PROFILES,
+  MODEL_PROFILES,
   PREVIOUS_SUFFIXES,
   buildExpertProfile,
+  buildModelProfile,
   registerAgentProfiles,
   suffixHash,
   // @ts-expect-error -- plain ESM script without type declarations
@@ -435,6 +437,8 @@ describe("dev MCPs and expert profiles", () => {
         "qa-engineer": "created",
         "performance-optimizer": "created",
         "security-auditor": "created",
+        "deepseek-v4.1-flash-1017": "created",
+        "minimax-m4": "created",
         "claude-code": "created",
       });
       expect(posted).toEqual([
@@ -446,6 +450,8 @@ describe("dev MCPs and expert profiles", () => {
         "qa-engineer",
         "performance-optimizer",
         "security-auditor",
+        "deepseek-v4.1-flash-1017",
+        "minimax-m4",
         "claude-code",
       ]);
       expect(claudeProfile).toMatchObject({
@@ -457,5 +463,41 @@ describe("dev MCPs and expert profiles", () => {
       vi.unstubAllGlobals();
       PREVIOUS_SUFFIXES.flutter.pop();
     }
+  });
+});
+
+describe("model-specific agent profiles", () => {
+  it("copies the default skills, tools and policy", () => {
+    const profile = buildModelProfile(
+      "minimax-m4",
+      {
+        schema_version: 4,
+        agent_kind: "openhands",
+        id: "default-id",
+        name: "default",
+        revision: 2,
+        llm_profile_ref: "gpt-6.2-sol",
+        public_skills: ["ponytail"],
+        tools: [{ name: "task_tool_set" }],
+        system_message_suffix: "orchestrate and verify",
+      },
+      "minimax-m4",
+    );
+
+    expect(profile).toMatchObject({
+      schema_version: 4,
+      agent_kind: "openhands",
+      name: "minimax-m4",
+      llm_profile_ref: "minimax-m4",
+      public_skills: ["ponytail"],
+      tools: [{ name: "task_tool_set" }],
+      system_message_suffix: "orchestrate and verify",
+    });
+    expect(profile).not.toHaveProperty("id");
+    expect(profile).not.toHaveProperty("revision");
+    expect(Object.keys(MODEL_PROFILES)).toEqual([
+      "deepseek-v4.1-flash-1017",
+      "minimax-m4",
+    ]);
   });
 });

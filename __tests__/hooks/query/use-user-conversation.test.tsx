@@ -1,5 +1,6 @@
 import EventService from "#/api/event-service/event-service.api";
 import {
+  INITIAL_HISTORY_PAGE_SIZE,
   useConversationHistory,
   usePersistedConversationHistory,
 } from "#/hooks/query/use-conversation-history";
@@ -263,7 +264,9 @@ describe("selected conversation prefetch", () => {
       await pending;
     });
     await waitFor(() =>
-      expect(page.result.current.replay.data?.afterSeq).toBe(69),
+      expect(page.result.current.replay.data?.afterSeq).toBe(
+        120 - 1 - INITIAL_HISTORY_PAGE_SIZE,
+      ),
     );
     expect(EventService.getEventCount).toHaveBeenCalledOnce();
     expect(EventService.searchEvents).toHaveBeenCalledTimes(2);

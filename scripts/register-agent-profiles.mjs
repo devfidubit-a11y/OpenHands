@@ -15,6 +15,9 @@
  *  - `design-ux-auditor`: usability audits and prioritized design findings.
  *  - `design-ui-implementer`: implements and verifies UX and UI improvements.
  *  - `claude-code`: the SDK's Claude Code ACP provider with the shared MCPs.
+ *  - `deepseek-v4.1-flash-1017` and `minimax-m4`: model-specific profiles
+ *    that copy the default profile's skills, tools and orchestration policy,
+ *    so new conversations and their sub-agents can run on either model.
  *
  * Creates profiles that don't exist. An existing profile is only updated
  * when its instructions are still an earlier default (PREVIOUS_SUFFIXES), so
@@ -152,6 +155,12 @@ export const EXPERT_PROFILES = {
   },
 };
 
+/** Model-specific profiles seeded from the default profile (skills and tools). */
+export const MODEL_PROFILES = {
+  "deepseek-v4.1-flash-1017": "deepseek-v4.1-flash-1017",
+  "minimax-m4": "minimax-m4",
+};
+
 /** The profile body for `name`, copying the base profile's LLM. */
 export function buildExpertProfile(name, base = {}, llmProfileRef = null) {
   const spec = EXPERT_PROFILES[name];
@@ -166,6 +175,16 @@ export function buildExpertProfile(name, base = {}, llmProfileRef = null) {
     disabled_skills: [],
     system_message_suffix: spec.suffix,
     ...(base.condenser ? { condenser: base.condenser } : {}),
+  };
+}
+
+/** A model profile keeps the default profile's skills, tools and policy. */
+export function buildModelProfile(name, base = {}, llmProfileRef = null) {
+  const { id, revision, created_at, updated_at, ...rest } = base;
+  return {
+    ...rest,
+    name,
+    llm_profile_ref: llmProfileRef ?? name,
   };
 }
 
@@ -246,6 +265,19 @@ export async function registerAgentProfiles(
             ? "deepseek-v4.1-flash-1017"
             : null),
       ),
+    );
+    results[name] = res.ok ? "created" : `failed (HTTP ${res.status})`;
+    log(`[profiles] ${name}: ${results[name]}`);
+  }
+  for (const [name, llmProfileRef] of Object.entries(MODEL_PROFILES)) {
+    if (names.has(name)) {
+      results[name] = "exists";
+      continue;
+    }
+    const res = await call(
+      "POST",
+      `/api/agent-profiles/${encodeURIComponent(name)}`,
+      buildModelProfile(name, def, llmProfileRef),
     );
     results[name] = res.ok ? "created" : `failed (HTTP ${res.status})`;
     log(`[profiles] ${name}: ${results[name]}`);

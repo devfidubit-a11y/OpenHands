@@ -9,7 +9,7 @@ dist/
 .git/
 .github/
 .openhands/
-.agents/
+.agents/skills/
 .pr/
 
 # Test files
