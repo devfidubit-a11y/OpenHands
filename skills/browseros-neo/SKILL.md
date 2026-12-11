@@ -17,7 +17,7 @@ Source: <https://github.com/browseros-ai/BrowserOS>. Setup: <https://docs.browse
 
 ## Check the surface first
 
-If `snapshot`, `act`, `run` and `tabs` are available, BrowserOS is connected; use it. If they are not:
+In OpenHands, BrowserOS tools appear as `browseros-neo_snapshot`, `browseros-neo_act`, `browseros-neo_run`, `browseros-neo_tabs` (the `browseros-neo_` prefix comes from the MCP server name); other MCP clients may show the same tools unprefixed. If these tools are available, BrowserOS is connected; use it. If they are not:
 
 - Say clearly that BrowserOS neo is not connected to this agent.
 - A tool named `browser_mcp_browser` is the legacy `@browsermcp` extension, not BrowserOS. Do not treat it as BrowserOS. If it reports that no browser is connected, do not retry it.
