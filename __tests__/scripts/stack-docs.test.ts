@@ -454,6 +454,8 @@ describe("dev MCPs and expert profiles", () => {
         "minimax-m4-frontend-senior": "created",
         "minimax-m4-backend-senior": "created",
         "minimax-m4-browser-senior": "created",
+        "design-color-senior": "created",
+        "branch-commit-controller": "created",
         "minimax-m4-mobile-architect": "created",
         "minimax-m4-flutter-senior": "created",
         "minimax-m4-ios-senior": "created",
@@ -477,6 +479,8 @@ describe("dev MCPs and expert profiles", () => {
         "minimax-m4-frontend-senior",
         "minimax-m4-backend-senior",
         "minimax-m4-browser-senior",
+        "design-color-senior",
+        "branch-commit-controller",
         "minimax-m4-mobile-architect",
         "minimax-m4-flutter-senior",
         "minimax-m4-ios-senior",
@@ -535,6 +539,8 @@ describe("model-specific agent profiles", () => {
       "minimax-m4-frontend-senior",
       "minimax-m4-backend-senior",
       "minimax-m4-browser-senior",
+      "design-color-senior",
+      "branch-commit-controller",
     ]);
     expect(Object.keys(MOBILE_SPECIALIST_PROFILES)).toEqual([
       "minimax-m4-mobile-architect",
