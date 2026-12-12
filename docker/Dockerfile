@@ -156,6 +156,11 @@ RUN if [ -n "${AGENT_SERVER_SDK_GIT_REF}" ]; then \
         "filelock>=4.2.9"; \
     fi
 
+# The SDK's planning editor can run before its .agents_tmp directory exists.
+# Make FileEditor create missing parents so PLAN.md writes never fail with ENOENT.
+COPY scripts/patch-openhands-sdk.py /tmp/patch-openhands-sdk.py
+RUN python /tmp/patch-openhands-sdk.py && rm -f /tmp/patch-openhands-sdk.py
+
 # Drop resolver caches inherited from the base image: scanners inspect cached
 # wheels and unpacked distributions even when Python no longer uses them. The
 # installers above use --no-cache, so this only hides the base image's caches
