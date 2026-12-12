@@ -1,0 +1,100 @@
+---
+# Deploy the current OpenHands Agent Canvas stack to a Linux host.
+#
+# Usage:
+#   ansible-playbook -i inventory.ini openhands.yml \
+#     -e openhands_env_file=/path/to/docker/.env
+#
+# The playbook copies the local docker/.env, builds the image on the target,
+# and starts the four compose files used by this repository. The target needs
+# a git-readable checkout and Docker. Keep secrets in the .env file, not here.
+- name: Deploy OpenHands Agent Canvas
+  hosts: openhands
+  become: true
+  vars:
+    openhands_root: /opt/openhands
+    openhands_repo: https://github.com/devfidubit-a11y/OpenHands.git
+    openhands_branch: codex/openhands-agent-quality-profiles
+    openhands_env_file: "{{ playbook_dir }}/../../docker/.env"
+    openhands_image: "agent-canvas:1.53.0-agent-quality-20261211-r6"
+    openhands_install_docker: true
+    openhands_build_image: true
+    openhands_compose_files:
+      - compose.yml
+      - compose.kingston.yml
+      - compose.flutter-web.yml
+      - compose.local-runtime.yml
+  tasks:
+    - name: Install Docker and git
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+          - git
+          - curl
+          - ca-certificates
+        state: present
+        update_cache: true
+      when: openhands_install_docker | bool
+
+    - name: Create application directory
+      ansible.builtin.file:
+        path: "{{ openhands_root }}"
+        state: directory
+        mode: "0755"
+
+    - name: Checkout or update OpenHands
+      ansible.builtin.git:
+        repo: "{{ openhands_repo }}"
+        dest: "{{ openhands_root }}/repo"
+        version: "{{ openhands_branch }}"
+        force: false
+
+    - name: Install the deployment environment file
+      ansible.builtin.copy:
+        src: "{{ openhands_env_file }}"
+        dest: "{{ openhands_root }}/repo/docker/.env"
+        mode: "0600"
+
+    - name: Pin the image tag in the deployment environment
+      ansible.builtin.lineinfile:
+        path: "{{ openhands_root }}/repo/docker/.env"
+        regexp: '^AGENT_CANVAS_IMAGE='
+        line: "AGENT_CANVAS_IMAGE={{ openhands_image }}"
+
+    - name: Build the OpenHands image on the target
+      ansible.builtin.shell: |
+        set -a
+        . ./docker/.env
+        set +a
+        node scripts/docker-build.mjs --tag "{{ openhands_image }}"
+      args:
+        chdir: "{{ openhands_root }}/repo"
+        executable: /bin/bash
+      when: openhands_build_image | bool
+
+    - name: Start the Agent Canvas stack
+      ansible.builtin.shell: |
+        docker compose           {% for f in openhands_compose_files %}-f {{ f }} {% endfor %} \
+          up -d --no-build --remove-orphans
+      args:
+        chdir: "{{ openhands_root }}/repo/docker"
+        executable: /bin/bash
+
+    - name: Wait for the Canvas health endpoint
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8000/health"
+        status_code: 200
+      register: openhands_health
+      until: openhands_health.status == 200
+      retries: 30
+      delay: 5
+
+    - name: Show the deployed version
+      ansible.builtin.command: docker inspect agent-canvas --format '{% raw %}{{ index .Config.Labels "org.opencontainers.image.version" }}{% endraw %}'
+      register: openhands_version
+      changed_when: false
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "OpenHands {{ openhands_version.stdout }} is healthy at http://127.0.0.1:8000/canvas"
