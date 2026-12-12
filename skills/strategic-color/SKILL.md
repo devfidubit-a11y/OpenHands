@@ -1,6 +1,6 @@
 ---
 name: strategic-color
-description: Turn brand and product strategy into a governed color system: semantic roles, hierarchy, conversion emphasis, accessibility and design-system tokens. Use when color must support positioning and decisions, not only aesthetics.
+description: 'Turn brand and product strategy into a governed color system: semantic roles, hierarchy, conversion emphasis, accessibility and design-system tokens. Use when color must support positioning and decisions, not only aesthetics.'
 triggers:
 - /strategic-color
 ---

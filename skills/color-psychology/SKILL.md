@@ -1,6 +1,6 @@
 ---
 name: color-psychology
-description: Use color psychology responsibly in interfaces: emotional associations, cultural context, salience, trust and testing. Use to justify or challenge color choices without universal claims.
+description: 'Use color psychology responsibly in interfaces: emotional associations, cultural context, salience, trust and testing. Use to justify or challenge color choices without universal claims.'
 triggers:
 - /color-psychology
 ---

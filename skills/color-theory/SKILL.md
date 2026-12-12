@@ -1,6 +1,6 @@
 ---
 name: color-theory
-description: Apply color theory to product and interface design: hue, chroma, lightness, harmonies, contrast, accessibility and palette structure. Use when choosing, auditing or extending a color system.
+description: 'Apply color theory to product and interface design: hue, chroma, lightness, harmonies, contrast, accessibility and palette structure. Use when choosing, auditing or extending a color system.'
 triggers:
 - /color-theory
 ---

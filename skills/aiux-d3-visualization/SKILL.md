@@ -1,6 +1,6 @@
 ---
 name: aiux-d3-visualization
-description: Design effective data visualizations: charts, graphs, dashboards, and infographics.
+description: 'Design effective data visualizations: charts, graphs, dashboards, and infographics.'
 ---
 
 # Data Visualization
