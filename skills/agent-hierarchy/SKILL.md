@@ -18,6 +18,7 @@ should do what. The goal is a small, clear tree, not a crowd of agents.
 ```text
 default conversation
 └── engineering-director          top-level plan, budget, task board, final sign-off
+    ├── workspace-steward        folders, project records, owners/agents/skills
     ├── swe-orchestrator          optional read-only stack/flow plan
     ├── design-lead               design system, UI/UX quality, design reviews
     │   ├── design-ui-senior      visual UI, components, tokens, responsive, motion
@@ -43,6 +44,9 @@ is for large structural diffs, new abstractions and files approaching 1k lines.
 
 ## Selection rules
 
+- **Folder/project management**: `workspace-steward` manages `PROJECTS_DIR`,
+  writes `AGENTS.md`/project metadata and assigns agents/skills; it does not
+  implement product code.
 - **Small, local, low risk**: director -> one specialist -> `swe-verifier`.
 - **One domain**: director -> `delivery-lead` or `design-lead` -> one
   specialist -> `swe-verifier`.

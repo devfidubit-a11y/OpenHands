@@ -17,7 +17,7 @@
     openhands_branch: codex/openhands-agent-quality-profiles
     openhands_env_file: "{{ playbook_dir }}/../../docker/.env"
     openhands_sync_archive: /tmp/openhands-deploy.tgz
-    openhands_image: "agent-canvas:1.54.0-agent-quality-20261213-r15"
+    openhands_image: "agent-canvas:1.54.0-agent-quality-20261213-r16"
     openhands_projects_dir: /opt/openhands/projects
     openhands_documents_dir: /opt/openhands/documents
     openhands_github_ssh_dir: /opt/openhands/github-ssh

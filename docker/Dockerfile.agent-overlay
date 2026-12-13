@@ -5,6 +5,7 @@ FROM ${BASE_IMAGE}
 
 USER root
 COPY scripts/agent-task.mjs /opt/agent-canvas/agent-task.mjs
+COPY scripts/agent-projects.mjs /opt/agent-canvas/agent-projects.mjs
 COPY scripts/register-agent-profiles.mjs /opt/agent-canvas/register-agent-profiles.mjs
 COPY scripts/update-openrouter-profiles.mjs /opt/agent-canvas/update-openrouter-profiles.mjs
 COPY scripts/memory-dedupe.mjs /opt/agent-canvas/memory-dedupe.mjs
@@ -23,7 +24,7 @@ RUN python /opt/agent-canvas/patch-openhands-sdk.py
 COPY .agents/agents/ /opt/agent-canvas/.agents/agents/
 COPY skills/ /opt/agent-canvas/skills/
 RUN chmod -R u=rwX,go=rX /opt/agent-canvas && \
-    chmod 0755 /opt/agent-canvas/agent-task.mjs /opt/agent-canvas/entrypoint.sh && \
+    chmod 0755 /opt/agent-canvas/agent-task.mjs /opt/agent-canvas/agent-projects.mjs /opt/agent-canvas/entrypoint.sh && \
     chown -R openhands:openhands /opt/agent-canvas
 
 # The inherited image runs as openhands. Re-declare it: without this, the

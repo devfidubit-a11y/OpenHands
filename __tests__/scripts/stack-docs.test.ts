@@ -460,6 +460,7 @@ describe("dev MCPs and expert profiles", () => {
         "design-lead": "created",
         "design-ui-senior": "created",
         "design-ux-senior": "created",
+        "workspace-steward": "created",
         "branch-commit-controller": "created",
         "minimax-m4-mobile-architect": "created",
         "minimax-m4-flutter-senior": "created",
@@ -490,6 +491,7 @@ describe("dev MCPs and expert profiles", () => {
         "design-lead",
         "design-ui-senior",
         "design-ux-senior",
+        "workspace-steward",
         "branch-commit-controller",
         "minimax-m4-mobile-architect",
         "minimax-m4-flutter-senior",
@@ -555,6 +557,7 @@ describe("model-specific agent profiles", () => {
       "design-lead",
       "design-ui-senior",
       "design-ux-senior",
+      "workspace-steward",
       "branch-commit-controller",
     ]);
     expect(Object.keys(MOBILE_SPECIALIST_PROFILES)).toEqual([

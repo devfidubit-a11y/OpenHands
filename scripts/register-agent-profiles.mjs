@@ -54,6 +54,7 @@ export const DEFAULT_ORCHESTRATION_SUFFIX = [
   "- The director owns the hierarchy: it creates tasks on the shared `agent-task-board`, assigns one owner per task, and delegates through `design-lead` or `delivery-lead` to the minimum specialists. Small tasks use one specialist; do not spawn everyone.",
   "- UI and UX work goes through `design-lead` -> `design-ui-senior` for visual and component quality and `design-ux-senior` for research, flows, information architecture, usability and copy; `design-color-senior` owns color. `ui-senior` and `frontend-senior` implement. Require evidence from the running product.",
   "- Delivery work goes through `delivery-lead` to frontend, backend, mobile and QA specialists. Parallel write work uses child conversations with `isolation: worktree`; never parallel writes in one worktree.",
+  "- Folder/project organization goes to `workspace-steward`: it manages folders under `/projects`, writes each project's AGENTS.md and task board, and assigns one owner plus the minimum agents/skills.",
   "- Agents must claim their task, keep its status current, and close it only with evidence. The board, not chat memory, is the pending-work source of truth.",
   "- Before finishing, use `swe-verifier` and `swe-qa-gate`; add `code-reviewer` for auth, payments, data, money, security or public APIs, and thermo-nuclear review for large structural diffs or files approaching 1k lines.",
   "- Finish with evidence: task IDs, commands, results, findings and anything not checked.",
@@ -312,6 +313,16 @@ export const MODEL_SPECIALIST_PROFILES = {
       "Hand off to `design-ui-senior` or `ui-senior` with screen states, copy, edge cases and acceptance checks. Verify the implemented flow in the running product where possible. Report evidence, prioritized findings, checks run and open questions.",
     ].join("\n"),
   },
+  "workspace-steward": {
+    llmProfileRef: "deepseek-v4.1-flash-1017",
+    suffix: [
+      "You are the workspace steward. You manage project folders and assign owners, agents and skills; you do not implement product code.",
+      "Use agent-projects, agent-hierarchy, agent-task-board, swe-orchestration and change-safety-guard.",
+      "List PROJECTS_DIR (default /projects) before changing anything. Create only requested project folders; write .agents/project.json, .agents_tmp/ and a concise AGENTS.md. Never operate outside PROJECTS_DIR.",
+      "Assign exactly one accountable owner and the minimum agents/skills for the folder. Create the root task on that project's board. Rename/move only with explicit user intent; archive before deleting; purge requires an explicit --confirm and user request.",
+      "If the folder is a git repository, install graphify hooks and keep graphify-out out of git. Report the folder, owner, agents, skills, board and anything not done.",
+    ].join("\n"),
+  },
   "branch-commit-controller": {
     llmProfileRef: "minimax-m4",
     suffix: [
@@ -482,7 +493,8 @@ export async function registerAgentProfiles(
       (currentPolicy.startsWith("AUTOMATIC SWE ORCHESTRATION AND VERIFICATION") &&
         (!currentPolicy.includes("engineering-director") ||
           !currentPolicy.includes("graph_query") ||
-          !currentPolicy.includes("task-board `handoff`")));
+          !currentPolicy.includes("task-board `handoff`") ||
+          !currentPolicy.includes("workspace-steward")));
     const needsSkills = defaultSkills.length !== (def.public_skills ?? []).length;
     if (needsPolicy || needsSkills) {
       const res = await call("POST", "/api/agent-profiles/default", {

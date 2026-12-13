@@ -19,9 +19,11 @@ const current = {
   "claude-sonnet-4-5": "openrouter/anthropic/claude-sonnet-5.5",
   "claude-opus-4-8": "openrouter/anthropic/claude-opus-5.5",
   "kimi-k2.6": "openrouter/moonshotai/kimi-k3.1-pro",
+  "deepseek-v4.1-flash-1017": "openrouter/deepseek/deepseek-v4.1-flash-1017",
 };
 
 const clone = {
+  "deepseek-v4.1-flash-1017": { from: "gpt-6.2-sol", model: "openrouter/deepseek/deepseek-v4.1-flash-1017" },
   "gpt-6.3-astra": { from: "gpt-6.2-sol", model: "openrouter/openai/gpt-6.3-astra" },
   "claude-sonnet-5.5": { from: "claude-openrouter", model: "openrouter/anthropic/claude-sonnet-5.5" },
   "claude-fable-5.2": { from: "claude-openrouter", model: "openrouter/anthropic/claude-fable-5.2" },

@@ -6,6 +6,7 @@ the director; leads split work; specialists implement and verify.
 ```text
 default conversation
 └── engineering-director
+    ├── workspace-steward (folders, project records, owners/agents/skills)
     ├── swe-orchestrator (optional read-only stack plan)
     ├── design-lead
     │   ├── design-ui-senior
@@ -56,6 +57,9 @@ reads it instead of starting over.
 - UI visual work: `design-ui-senior`; UX research and flows:
   `design-ux-senior`; palettes: `design-color-senior`.
 - Existing design-system implementation: `ui-senior` or `frontend-senior`.
+- Folder/project organization: `workspace-steward`; it works only inside
+  `PROJECTS_DIR`, writes each project's `AGENTS.md` and board, and assigns the
+  minimum agents/skills.
 - Frontend/backend/data/infra: `delivery-lead` assigns the matching senior.
 - Mobile: `mobile-architect` chooses the platform, then the platform specialist
   and `mobile-qa-senior`.

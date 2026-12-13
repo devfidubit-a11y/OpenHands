@@ -282,6 +282,7 @@ COPY scripts/safe-branch.mjs /opt/agent-canvas/safe-branch.mjs
 COPY scripts/safe-branch-lib.mjs /opt/agent-canvas/safe-branch-lib.mjs
 # Shared task board used by the hierarchy (parent -> lead -> specialist).
 COPY scripts/agent-task.mjs /opt/agent-canvas/agent-task.mjs
+COPY scripts/agent-projects.mjs /opt/agent-canvas/agent-projects.mjs
 RUN printf '#!/bin/sh\nexec node /opt/agent-canvas/safe-branch.mjs "$@"\n' > /usr/local/bin/safe-branch && \
     chmod 755 /usr/local/bin/safe-branch
 # Extra agent skills, synced into the agents' skill dirs at start.
