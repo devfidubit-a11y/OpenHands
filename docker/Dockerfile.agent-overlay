@@ -13,6 +13,8 @@ COPY scripts/knowledge-lib.mjs /opt/agent-canvas/knowledge-lib.mjs
 COPY scripts/knowledge-mcp.mjs /opt/agent-canvas/knowledge-mcp.mjs
 COPY scripts/agent-quality-lib.mjs /opt/agent-canvas/agent-quality-lib.mjs
 COPY scripts/register-memory-mcp.mjs /opt/agent-canvas/register-memory-mcp.mjs
+COPY scripts/memory-recall-hook.mjs /opt/agent-canvas/memory-recall-hook.mjs
+COPY docker/memory-recall-hooks.json /opt/agent-canvas/memory-recall-hooks.json
 COPY docker/entrypoint.sh /opt/agent-canvas/entrypoint.sh
 COPY scripts/patch-openhands-sdk.py /opt/agent-canvas/patch-openhands-sdk.py
 RUN python /opt/agent-canvas/patch-openhands-sdk.py

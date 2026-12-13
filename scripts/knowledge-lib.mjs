@@ -851,8 +851,17 @@ export async function graphReport(
   if (!repo)
     return { ok: false, text: `No encuentro un repositorio en ${path}.` };
   const report = join(repo, "graphify-out", "GRAPH_REPORT.md");
-  if (!existsSync(report) && build)
-    await runGraphify(["update", repo], repo, 600_000);
+  if (!existsSync(report) && build) {
+    if (!existsSync(join(repo, "graphify-out", "graph.json")))
+      await runGraphify(["update", repo], repo, 600_000);
+    // `update` writes the graph but not necessarily the report; cluster it
+    // without an LLM label pass so graph_report works on a fresh workspace.
+    await runGraphify(
+      ["cluster-only", repo, "--no-label", "--no-viz"],
+      repo,
+      600_000,
+    );
+  }
   if (!existsSync(report))
     return {
       ok: false,

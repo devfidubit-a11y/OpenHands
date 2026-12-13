@@ -16,7 +16,7 @@
     openhands_repo: https://github.com/devfidubit-a11y/OpenHands.git
     openhands_branch: codex/openhands-agent-quality-profiles
     openhands_env_file: "{{ playbook_dir }}/../../docker/.env"
-    openhands_image: "agent-canvas:1.53.0-agent-quality-20261213-r10"
+    openhands_image: "agent-canvas:1.53.0-agent-quality-20261213-r12"
     openhands_projects_dir: /opt/openhands/projects
     openhands_documents_dir: /opt/openhands/documents
     openhands_github_ssh_dir: /opt/openhands/github-ssh
@@ -30,7 +30,13 @@
       - compose.flutter-web.yml
       - compose.local-runtime.yml
   tasks:
-    - name: Install Docker and git
+    - name: Check for an existing Docker installation
+      ansible.builtin.command: command -v docker
+      register: openhands_docker_binary
+      changed_when: false
+      failed_when: false
+
+    - name: Install Docker and base packages when Docker is absent
       ansible.builtin.apt:
         name:
           - docker.io
@@ -40,7 +46,21 @@
           - ca-certificates
         state: present
         update_cache: true
-      when: openhands_install_docker | bool
+      when:
+        - openhands_install_docker | bool
+        - not openhands_docker_binary.stdout
+
+    - name: Install base packages when Docker already exists
+      ansible.builtin.apt:
+        name:
+          - git
+          - curl
+          - ca-certificates
+        state: present
+        update_cache: true
+      when:
+        - openhands_install_docker | bool
+        - openhands_docker_binary.stdout | length > 0
 
     - name: Install Node 24 for the image build
       when: openhands_build_image | bool

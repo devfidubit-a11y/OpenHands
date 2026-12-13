@@ -7,7 +7,7 @@
           "name": "Recall workspace memory",
           "type": "command",
           "command": "node /opt/agent-canvas/memory-recall-hook.mjs",
-          "timeout": 3
+          "timeout": 5
         }
       ]
     }

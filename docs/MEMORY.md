@@ -532,3 +532,20 @@ The default profile compacts at 160 events or 80,000 tokens, keeps the first 3
 turns, and requires 20% progress before counting a summary as successful. The
 task board and handoff note are the durable working memory after a compaction;
 `memory_search` and `memory_learn` are the durable team memory across agents.
+
+
+### Automatic graph context on every turn
+
+`memory-recall-hook.mjs` now does two things before a user prompt reaches the
+model:
+
+1. retrieves matching workspace memory (when auto-recall is on);
+2. when the workspace has `graphify-out/graph.json`, runs a bounded
+   `graphify query` for the user's request and injects a short structural
+   context block (default ~500 tokens, depth 2).
+
+If the workspace has no graph, the hook starts `graphify update` detached and
+asks the agent to use `graph_report` on the next turn; it never blocks the
+first turn on a large build. Set `GRAPHIFY_AUTO_CONTEXT=false` to disable the
+automatic context, or tune `GRAPHIFY_QUERY_BUDGET` and
+`GRAPHIFY_QUERY_TIMEOUT_MS`. The hook timeout is 5 seconds.
