@@ -30,11 +30,10 @@
       - compose.flutter-web.yml
       - compose.local-runtime.yml
   tasks:
-    - name: Check for an existing Docker installation
-      ansible.builtin.command: command -v docker
+    - name: Check for an existing Docker binary
+      ansible.builtin.stat:
+        path: /usr/bin/docker
       register: openhands_docker_binary
-      changed_when: false
-      failed_when: false
 
     - name: Install Docker and base packages when Docker is absent
       ansible.builtin.apt:
@@ -48,7 +47,7 @@
         update_cache: true
       when:
         - openhands_install_docker | bool
-        - not openhands_docker_binary.stdout
+        - not openhands_docker_binary.stat.exists
 
     - name: Install base packages when Docker already exists
       ansible.builtin.apt:
@@ -60,7 +59,7 @@
         update_cache: true
       when:
         - openhands_install_docker | bool
-        - openhands_docker_binary.stdout | length > 0
+        - openhands_docker_binary.stat.exists
 
     - name: Install Node 24 for the image build
       when: openhands_build_image | bool
