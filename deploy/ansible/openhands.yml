@@ -111,6 +111,18 @@
         - "{{ openhands_documents_dir }}/Memoria"
         - "{{ openhands_github_ssh_dir }}"
 
+    - name: Give the container user access to workspaces
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "10001"
+        group: "10001"
+        mode: "0775"
+        recurse: true
+      loop:
+        - "{{ openhands_projects_dir }}"
+        - "{{ openhands_documents_dir }}"
+
     - name: Create the git include file for the container
       ansible.builtin.copy:
         content: |
