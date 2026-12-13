@@ -205,11 +205,22 @@
         - { regexp: '^SIM_MCP_FLUTTER_BIN=', line: 'SIM_MCP_FLUTTER_BIN=' }
         - { regexp: '^PEN_MCP_URL=', line: 'PEN_MCP_URL=' }
 
+    - name: Read the local build revision
+      ansible.builtin.command: git rev-parse HEAD
+      args:
+        chdir: "{{ playbook_dir }}/../.."
+      delegate_to: localhost
+      become: false
+      register: openhands_local_revision
+      changed_when: false
+      failed_when: false
+
     - name: Build the OpenHands image on the target
       ansible.builtin.shell: |
         set -a
         . ./docker/.env
         set +a
+        export OPENHANDS_BUILD_GIT_SHA="{{ openhands_local_revision.stdout | default('unknown', true) }}"
         node scripts/docker-build.mjs --tag "{{ openhands_image }}"
       args:
         chdir: "{{ openhands_root }}/repo"
