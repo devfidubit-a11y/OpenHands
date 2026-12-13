@@ -1,0 +1,11 @@
+# Fast local overlay for agent/skill changes on top of a built Canvas image.
+# The full server build still uses docker/Dockerfile.
+ARG BASE_IMAGE=agent-canvas:local
+FROM ${BASE_IMAGE}
+
+USER root
+COPY scripts/agent-task.mjs /opt/agent-canvas/agent-task.mjs
+COPY scripts/register-agent-profiles.mjs /opt/agent-canvas/register-agent-profiles.mjs
+COPY .agents/agents/ /opt/agent-canvas/.agents/agents/
+COPY skills/ /opt/agent-canvas/skills/
+RUN chmod 0755 /opt/agent-canvas/agent-task.mjs
