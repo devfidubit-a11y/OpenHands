@@ -390,13 +390,7 @@ export function buildExpertProfile(name, base = {}, llmProfileRef = null) {
       spec.llmProfileRef ?? llmProfileRef ?? base.llm_profile_ref ?? null,
     agent: base.agent ?? "CodeActAgent",
     mcp_server_refs: null, // all of the user's MCP servers
-    public_skills: Array.from(
-      new Set([
-        ...(base.public_skills ?? []),
-        "agent-hierarchy",
-        "agent-task-board",
-      ]),
-    ),
+    public_skills: base.public_skills ?? null,
     tools: base.tools ?? null,
     disabled_skills: [],
     system_message_suffix: spec.suffix,
