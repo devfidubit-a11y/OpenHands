@@ -37,6 +37,31 @@
         update_cache: true
       when: openhands_install_docker | bool
 
+    - name: Install Node 24 for the image build
+      when: openhands_build_image | bool
+      block:
+        - name: Add the NodeSource repository
+          ansible.builtin.shell: curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
+          args:
+            creates: /etc/apt/sources.list.d/nodesource.list
+        - name: Install Node.js
+          ansible.builtin.apt:
+            name: nodejs
+            state: present
+            update_cache: true
+
+    - name: Check the deployment environment file
+      ansible.builtin.stat:
+        path: "{{ openhands_env_file }}"
+      register: openhands_env_stat
+      delegate_to: localhost
+
+    - name: Require the deployment environment file
+      ansible.builtin.assert:
+        that:
+          - openhands_env_stat.stat.exists
+        fail_msg: "Set openhands_env_file to an existing docker/.env file."
+
     - name: Create application directory
       ansible.builtin.file:
         path: "{{ openhands_root }}"
