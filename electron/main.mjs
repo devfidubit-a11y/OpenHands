@@ -72,6 +72,7 @@ import {
   TELEGRAM_CONFIG_TEMPLATE,
   telegramRestartDelayMs,
 } from "./lib/telegram-bridge-config.mjs";
+import { formatStartupFailureSummary } from "./lib/startup-failure-summary.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -808,9 +809,7 @@ let startupFailed = false;
 function failStartup(err) {
   if (startupFailed) return;
   startupFailed = true;
-  const summary =
-    err.message +
-    " Ensure ports 8000, 18000, and 18001 are free, then try again.";
+  const summary = formatStartupFailureSummary(err);
   // Record the failure in the terminal and the startup-log buffer so it
   // shows (and copies) as the final console line.
   console.error("[desktop] Startup failed:", err);
