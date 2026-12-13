@@ -17,6 +17,7 @@ COPY scripts/memory-recall-hook.mjs /opt/agent-canvas/memory-recall-hook.mjs
 COPY docker/memory-recall-hooks.json /opt/agent-canvas/memory-recall-hooks.json
 COPY docker/entrypoint.sh /opt/agent-canvas/entrypoint.sh
 COPY scripts/patch-openhands-sdk.py /opt/agent-canvas/patch-openhands-sdk.py
+RUN chmod 0755 /opt/config && chmod 0644 /opt/config/features.json
 RUN python /opt/agent-canvas/patch-openhands-sdk.py
 COPY .agents/agents/ /opt/agent-canvas/.agents/agents/
 COPY skills/ /opt/agent-canvas/skills/

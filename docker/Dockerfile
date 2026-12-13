@@ -192,6 +192,9 @@ COPY scripts/bind-host.mjs /opt/agent-canvas/bind-host.mjs
 COPY scripts/feature-policy.mjs /opt/agent-canvas/feature-policy.mjs
 # feature-policy.mjs reads ../config/features.json relative to itself.
 COPY config/features.json /opt/config/features.json
+# Preserve read access for the openhands user regardless of the build host's
+# file modes (the tar-based deployment can carry 0600 files).
+RUN chmod 0755 /opt/config && chmod 0644 /opt/config/features.json
 COPY scripts/proxy-utils.mjs /opt/agent-canvas/proxy-utils.mjs
 # static-server.mjs mounts the MARS web bridge, which pulls in these modules.
 COPY scripts/http-body.mjs /opt/agent-canvas/http-body.mjs
