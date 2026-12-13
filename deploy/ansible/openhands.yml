@@ -116,6 +116,19 @@
       retries: 30
       delay: 5
 
+    - name: Check the embedded BrowserOS MCP endpoint
+      ansible.builtin.shell: docker exec agent-canvas sh -lc 'curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:9210/mcp'
+      register: openhands_browseros
+      changed_when: false
+      failed_when: false
+
+    - name: Warn when BrowserOS is unavailable
+      ansible.builtin.debug:
+        msg: >-
+          BrowserOS is not ready (HTTP {{ openhands_browseros.stdout }}). The
+          browser-senior agent will use the built-in browser tools as fallback.
+      when: openhands_browseros.stdout not in ['200', '406']
+
     - name: Show the deployed version
       ansible.builtin.command: docker inspect agent-canvas --format '{% raw %}{{ index .Config.Labels "org.opencontainers.image.version" }}{% endraw %}'
       register: openhands_version
