@@ -6,12 +6,17 @@
 2. VisionInspectAction accepts image_index=-1 as "latest image" (agents use it
    when they do not know the index) and returns a clear error when no images
    exist instead of raising IndexError.
+3. Cap a single tool TextContent at 20k characters instead of 50k. A 50k
+   terminal/MCP result still pushed a 64k-context model into repeated HTTP 400
+   errors after the SDK truncated it. Agents can read the file or rerun a
+   narrower command when they need more.
 """
 
 from pathlib import Path
 
 import openhands.tools.file_editor.editor as editor
 import openhands.sdk.tool.builtins.vision_inspect as vision
+import openhands.sdk.utils.truncate as truncate
 
 
 def patch_editor() -> bool:
@@ -75,5 +80,18 @@ def patch_vision() -> bool:
     return changed
 
 
-changed = [patch_editor(), patch_vision()]
+def patch_truncate() -> bool:
+    path = Path(truncate.__file__)
+    source = path.read_text()
+    old = "DEFAULT_TEXT_CONTENT_LIMIT = 50_000"
+    new = "DEFAULT_TEXT_CONTENT_LIMIT = 20_000"
+    if old not in source:
+        if new in source:
+            return False
+        raise SystemExit("truncate DEFAULT_TEXT_CONTENT_LIMIT anchor not found")
+    path.write_text(source.replace(old, new, 1))
+    return True
+
+
+changed = [patch_editor(), patch_vision(), patch_truncate()]
 print("patched", changed)

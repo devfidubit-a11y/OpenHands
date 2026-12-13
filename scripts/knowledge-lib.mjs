@@ -450,24 +450,61 @@ export class QdrantRest {
   }
 
   async call(method, path, body) {
-    const res = await this.fetch(
-      `${this.url}/collections/${encodeURIComponent(this.collection)}${path}`,
-      {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      },
-    );
-    if (res.status === 404) return null;
-    if (!res.ok)
-      throw new Error(`Qdrant ${method} ${path}: HTTP ${res.status}`);
-    return (await res.json())?.result ?? null;
+    let lastError;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const res = await this.fetch(
+          `${this.url}/collections/${encodeURIComponent(this.collection)}${path}`,
+          {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: body === undefined ? undefined : JSON.stringify(body),
+            signal: AbortSignal.timeout(5_000),
+          },
+        );
+        if (res.status === 404) return null;
+        if (!res.ok) {
+          lastError = new Error(`Qdrant ${method} ${path}: HTTP ${res.status}`);
+          if (res.status < 500) throw lastError;
+        } else {
+          return (await res.json())?.result ?? null;
+        }
+      } catch (error) {
+        lastError = error;
+        if (attempt === 1) break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200 * (attempt + 1)));
+    }
+    throw lastError ?? new Error(`Qdrant ${method} ${path} failed`);
   }
 
   deleteSource(source) {
     return this.call("POST", "/points/delete?wait=true", {
       filter: { must: [{ key: "metadata.source", match: { value: source } }] },
     });
+  }
+
+  deletePoints(ids) {
+    return this.call("POST", "/points/delete?wait=true", { points: ids });
+  }
+
+  ensurePayloadIndex(fieldName) {
+    return this.call("PUT", "/index?wait=true", {
+      field_name: fieldName,
+      field_schema: "keyword",
+    });
+  }
+
+  /** All payload points, following Qdrant's next_page_offset. */
+  async scrollAll({ filter = null, limit = 256 } = {}) {
+    const points = [];
+    let offset = null;
+    do {
+      const page = await this.scroll({ filter, limit, offset });
+      points.push(...page.points);
+      offset = page.next;
+    } while (offset !== null);
+    return points;
   }
 
   async count(filter = null) {
@@ -544,6 +581,77 @@ export class QdrantRest {
       points: ids,
     });
   }
+}
+
+/** Creates the payload indexes used by memory filters and deduplication. */
+export async function ensureMemoryIndexes(rest) {
+  for (const field of [
+    "metadata.type",
+    "metadata.workspace",
+    "metadata.folder",
+    "metadata.scope",
+    "metadata.source",
+    "metadata.turn_id",
+    "metadata.conversation_id",
+  ]) {
+    await rest.ensurePayloadIndex(field).catch(() => null);
+  }
+}
+
+/**
+ * Removes duplicate conversation summaries. The watcher stores one note per
+ * finished turn; restarts and older versions could store the same turn more
+ * than once. Keep the newest note for each (conversation_id, turn_id), or the
+ * newest exact document when the old note has no turn id.
+ */
+export async function dedupeSummaries(
+  rest,
+  { dryRun = false, log = () => {}, batchSize = 100 } = {},
+) {
+  const points = await rest.scrollAll({
+    filter: {
+      must: [{ key: "metadata.type", match: { value: "conversation-summary" } }],
+    },
+  });
+  const groups = new Map();
+  for (const point of points) {
+    const metadata = point.payload?.metadata ?? {};
+    const document = String(point.payload?.document ?? "");
+    const key = [
+      metadata.conversation_id ?? "unknown",
+      metadata.turn_id ?? `doc:${sha(document)}`,
+    ].join("|");
+    const current = groups.get(key);
+    if (!current) {
+      groups.set(key, [point]);
+      continue;
+    }
+    current.push(point);
+  }
+  const duplicates = [];
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    group.sort((a, b) => {
+      const at = Date.parse(a.payload?.metadata?.updated_at ?? "") || 0;
+      const bt = Date.parse(b.payload?.metadata?.updated_at ?? "") || 0;
+      return bt - at;
+    });
+    duplicates.push(...group.slice(1).map((point) => point.id));
+  }
+  for (let index = 0; index < duplicates.length; index += batchSize) {
+    const batch = duplicates.slice(index, index + batchSize);
+    if (dryRun) {
+      log(`[memory] dry-run: would delete ${batch.length} duplicate summary note(s)`);
+    } else {
+      await rest.deletePoints(batch);
+      log(`[memory] deleted ${batch.length} duplicate summary note(s)`);
+    }
+  }
+  return {
+    scanned: points.length,
+    groups: groups.size,
+    removed: duplicates.length,
+  };
 }
 
 /**

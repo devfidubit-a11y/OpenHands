@@ -16,7 +16,7 @@
     openhands_repo: https://github.com/devfidubit-a11y/OpenHands.git
     openhands_branch: codex/openhands-agent-quality-profiles
     openhands_env_file: "{{ playbook_dir }}/../../docker/.env"
-    openhands_image: "agent-canvas:1.53.0-agent-quality-20261213-r7"
+    openhands_image: "agent-canvas:1.53.0-agent-quality-20261213-r10"
     openhands_projects_dir: /opt/openhands/projects
     openhands_documents_dir: /opt/openhands/documents
     openhands_github_ssh_dir: /opt/openhands/github-ssh
@@ -125,6 +125,7 @@
         - { regexp: '^PEN_HOST_DOCUMENTS_DIR=', line: 'PEN_HOST_DOCUMENTS_DIR={{ openhands_documents_dir }}' }
         - { regexp: '^MEMORY_INBOX_DIR=', line: 'MEMORY_INBOX_DIR={{ openhands_documents_dir }}/Memoria' }
         - { regexp: '^OPENHANDS_GITHUB_SSH_DIR=', line: 'OPENHANDS_GITHUB_SSH_DIR={{ openhands_github_ssh_dir }}' }
+        - { regexp: '^GRAPHIFY_PROJECTS_DIR=', line: 'GRAPHIFY_PROJECTS_DIR=/projects,/documents/dracma-web' }
         - { regexp: '^COMPOSE_FILE=', line: 'COMPOSE_FILE=compose.yml:compose.flutter-web.yml:compose.local-runtime.yml' }
         - { regexp: '^SIM_MCP_URL=', line: 'SIM_MCP_URL=' }
         - { regexp: '^SIM_MCP_EXTRA_PATH_MAP=', line: 'SIM_MCP_EXTRA_PATH_MAP=' }

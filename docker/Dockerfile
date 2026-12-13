@@ -259,6 +259,7 @@ COPY --chmod=0644 scripts/stack-release-history.mjs /opt/agent-canvas/stack-rele
 COPY --chmod=0644 scripts/stack-docs-watcher.mjs /opt/agent-canvas/stack-docs-watcher.mjs
 COPY scripts/memory-watcher.mjs /opt/agent-canvas/memory-watcher.mjs
 COPY scripts/memory-watcher-lib.mjs /opt/agent-canvas/memory-watcher-lib.mjs
+COPY scripts/memory-dedupe.mjs /opt/agent-canvas/memory-dedupe.mjs
 COPY scripts/memory-recall-hook.mjs /opt/agent-canvas/memory-recall-hook.mjs
 COPY docker/memory-recall-hooks.json /opt/agent-canvas/memory-recall-hooks.json
 ENV OH_MANAGED_HOOKS_FILE=/opt/agent-canvas/memory-recall-hooks.json

@@ -44,6 +44,8 @@ import {
 import {
   QdrantRest,
   buildChunkNotes,
+  dedupeSummaries,
+  ensureMemoryIndexes,
   memoryWhere,
   projectDocs,
   readSourceFile,
@@ -366,10 +368,21 @@ if (!summariesOn && !hooksOn && !docsOn) {
   log("nothing to do (summaries and graphify hooks are off)");
   process.exit(0);
 }
+async function maintainMemory() {
+  if (!rest) return;
+  await ensureMemoryIndexes(rest);
+  if (env.MEMORY_DEDUPE === "false") return;
+  const result = await dedupeSummaries(rest, { log });
+  if (result.removed)
+    log(
+      `memory dedupe: removed ${result.removed} duplicate summary note(s) of ${result.scanned} scanned`,
+    );
+}
 log(
   `summaries ${summariesOn ? "on" : "off"}, project docs ${docsOn ? "on" : "off"}, graphify hooks ${hooksOn ? `on (${projectsDirs.join(", ")})` : "off"}`,
 );
 installTeamProtocol();
+maintainMemory().catch((err) => log(`memory maintenance: ${err.message}`));
 backfillWhere().catch((err) => log(`backfill: ${err.message}`));
 if (summariesOn) every(pollMs, pollConversations, "conversation poll");
 if (hooksOn) every(scanMs, scanRepos, "repository scan");

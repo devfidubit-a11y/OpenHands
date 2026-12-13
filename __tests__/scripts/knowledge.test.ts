@@ -17,6 +17,7 @@ import {
   memoryFilter,
   memoryWhere,
   projectDocs,
+  dedupeSummaries,
 } from "../../scripts/knowledge-lib.mjs";
 import {
   KNOWLEDGE_TOOLS,
@@ -311,7 +312,13 @@ describe("separated memory (topic, workspace, folder)", () => {
     mkdirSync(join(repo, ".git"));
     const handlers = createKnowledgeHandlers(
       { QDRANT_URL: "http://q" },
-      { qdrant, rest: null },
+      {
+        qdrant,
+        rest: {
+          ensureTextIndex: async () => null,
+          searchText: async () => [],
+        },
+      },
     );
     const reply = await handlers.memory_search({
       query: "package manager",
@@ -432,5 +439,56 @@ describe("registration", () => {
     } finally {
       globalThis.fetch = original;
     }
+  });
+});
+
+
+describe("memory maintenance", () => {
+  it("keeps the newest conversation summary and deletes exact duplicates", async () => {
+    const points = [
+      {
+        id: "old",
+        payload: {
+          document: "old",
+          metadata: {
+            type: "conversation-summary",
+            conversation_id: "c1",
+            turn_id: "t1",
+            updated_at: "2026-01-01T00:00:00Z",
+          },
+        },
+      },
+      {
+        id: "new",
+        payload: {
+          document: "new",
+          metadata: {
+            type: "conversation-summary",
+            conversation_id: "c1",
+            turn_id: "t1",
+            updated_at: "2026-01-02T00:00:00Z",
+          },
+        },
+      },
+      {
+        id: "different",
+        payload: {
+          document: "different",
+          metadata: {
+            type: "conversation-summary",
+            conversation_id: "c1",
+            turn_id: "t2",
+            updated_at: "2026-01-03T00:00:00Z",
+          },
+        },
+      },
+    ];
+    const deleted: string[] = [];
+    const result = await dedupeSummaries({
+      scrollAll: async () => points,
+      deletePoints: async (ids: string[]) => deleted.push(...ids),
+    });
+    expect(result).toMatchObject({ scanned: 3, groups: 2, removed: 1 });
+    expect(deleted).toEqual(["old"]);
   });
 });

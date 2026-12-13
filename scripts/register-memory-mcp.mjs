@@ -35,7 +35,7 @@ export function buildKnowledgeMcpServer(env) {
       KNOWLEDGE_ROOTS: env.KNOWLEDGE_ROOTS || "/projects,/documents,/workspace",
     },
     description:
-      "Team knowledge: graphify code graph (graph_report, graph_explain, graph_path) and the team memory separated per topic, workspace and folder (memory_search, memory_ingest, memory_learn)",
+      "Team knowledge: graphify code graph (graph_report, graph_query, graph_explain, graph_path, graph_affected, graph_god_nodes, graph_update) and the team memory separated per topic, workspace and folder (memory_search, memory_ingest, memory_learn, memory_status)",
   };
 }
 

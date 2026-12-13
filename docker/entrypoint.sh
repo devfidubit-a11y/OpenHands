@@ -557,6 +557,18 @@ if command -v graphify >/dev/null 2>&1; then
     log "WARNING: graphify skill install failed"
   fi
 fi
+# Older images copied skills into the state volume. Keep that directory for
+# user skills, but remove names already provided by the managed catalog so the
+# loader does not log "Skipping duplicate skill" on every conversation.
+if [ -d "${OPENHANDS_DIR}/skills" ] && [ -d "$AGENTS_SKILLS_DIR" ]; then
+  for legacy in "${OPENHANDS_DIR}"/skills/*/; do
+    [ -d "$legacy" ] || continue
+    legacy_name="$(basename "$legacy")"
+    if [ -f "$AGENTS_SKILLS_DIR/$legacy_name/SKILL.md" ]; then
+      rm -rf "$legacy"
+    fi
+  done
+fi
 AGENTS_AGENTS_DIR="$HOME/.agents/agents"
 if [ -d /opt/agent-canvas/.agents/agents ]; then
   mkdir -p "$AGENTS_AGENTS_DIR"

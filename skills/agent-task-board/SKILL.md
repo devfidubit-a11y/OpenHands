@@ -45,7 +45,10 @@ $TASK --board "$BOARD" list --status pending
    with a concrete note.
 4. **Review**: put the task in `review` when the implementation is ready.
    A verifier reviews and either returns it to `in_progress` or closes it.
-5. **Done**: only after checks pass:
+5. **Handoff**: before you switch agent, compact or stop, write one handoff
+   note with files, decisions, commands, test state, blockers and the next
+   step. The next agent reads `show T-0001 --json` and continues.
+6. **Done**: only after checks pass:
 
 ```bash
 $TASK --board "$BOARD" done T-0001 \
@@ -67,6 +70,7 @@ $TASK --board "$BOARD" next
 $TASK --board "$BOARD" assign T-0002 --owner design-ui-senior
 $TASK --board "$BOARD" claim T-0002 --owner design-ui-senior
 $TASK --board "$BOARD" update T-0002 --status blocked --note "missing API contract"
+$TASK --board "$BOARD" handoff T-0002 --text "files, decisions, next step, tests"
 $TASK --board "$BOARD" update T-0002 --status review --note "screenshots attached"
 $TASK --board "$BOARD" done T-0002 --evidence "vitest 42 passed; screenshot checked"
 $TASK --board "$BOARD" show T-0002 --json

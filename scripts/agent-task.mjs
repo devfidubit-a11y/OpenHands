@@ -121,6 +121,8 @@ function taskForOutput(task) {
     owner: task.owner,
     parent: task.parent,
     depends_on: task.depends_on,
+    description: task.description,
+    handoff: task.handoff,
     evidence: task.evidence,
     updated_at: task.updated_at,
   };
@@ -133,6 +135,7 @@ function printTask(task) {
   if (task.parent) console.log(`  parent: ${task.parent}`);
   if (task.depends_on.length) console.log(`  depends: ${task.depends_on.join(", ")}`);
   if (task.description) console.log(`  ${task.description}`);
+  if (task.handoff) console.log(`  handoff: ${task.handoff}`);
   if (task.evidence) console.log(`  evidence: ${task.evidence}`);
 }
 
@@ -178,6 +181,7 @@ function createTask(board, values) {
     created_at: now(),
     updated_at: now(),
     notes: [{ at: now(), by: values.by || values.owner || "system", text: "created" }],
+    handoff: values.handoff || "",
     evidence: "",
   };
   if (!/^P[0-3]$/.test(task.priority)) throw new Error("priority must be P0, P1, P2 or P3");
@@ -225,6 +229,7 @@ try {
         parent: takeOption("--parent") || null,
         priority: takeOption("--priority") || "P2",
         depends_on: depends,
+        handoff: takeOption("--handoff") || "",
         by: takeOption("--by") || null,
       });
       return { mutated: true, value: taskForOutput(task) };
@@ -257,6 +262,16 @@ try {
       task.status = "in_progress";
       task.updated_at = now();
       addNote(task, takeOption("--note") || "claimed", takeOption("--by") || owner);
+      return { mutated: true, value: taskForOutput(task) };
+    }
+
+    if (command === "handoff") {
+      const task = findTask(board, id);
+      const text = takeOption("--text") || args.join(" ").trim();
+      if (!text) throw new Error("handoff needs --text");
+      task.handoff = text;
+      task.updated_at = now();
+      addNote(task, takeOption("--note") || "handoff updated", takeOption("--by"));
       return { mutated: true, value: taskForOutput(task) };
     }
 

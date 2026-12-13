@@ -47,7 +47,9 @@ node "$TASK" --board "$BOARD" done T-0002 --evidence "vitest 42 passed; screensh
 
 Use `--board /absolute/path/tasks.json` when parent and children use different
 worktrees. The board is the source of truth for pending work; chat history is
-not.
+not. Before switching agent, compacting or stopping, write a board `handoff`
+with files, decisions, test state, blockers and the next step. The next agent
+reads it instead of starting over.
 
 ## Routing rules
 

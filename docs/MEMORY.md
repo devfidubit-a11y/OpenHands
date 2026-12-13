@@ -156,8 +156,11 @@ rules.
 | Tool            | What it does                                                                                                         |
 | --------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `graph_report`  | Returns the project's graphify report, and builds the graph first if it's missing.                                   |
+| `graph_query`   | Bounded structural question over the graph; use before broad grep/read loops.                                        |
 | `graph_explain` | Explains one node and its neighbors.                                                                                 |
 | `graph_path`    | Shows how A reaches B in the code graph.                                                                             |
+| `graph_affected` | Reverse traversal: what a change can impact.                                                                        |
+| `graph_god_nodes` | Most connected architecture hubs.                                                                                   |
 | `graph_update`  | Re-indexes the code graph (code only, no LLM).                                                                       |
 | `memory_search` | Searches the memory of this topic, workspace or folder (see above).                                                  |
 | `memory_ingest` | Ingests a file, a folder or a public URL into the caller's workspace. Re-ingesting a source replaces its old chunks. |
@@ -494,3 +497,38 @@ containers started there are reached at `docker:<port>`. `/projects` and
 It runs privileged and isn't published on the host. Leave the profile off on
 servers where agents shouldn't run containers. Free space with
 `docker exec agent-canvas-docker docker system prune -af`.
+
+
+## Memory maintenance and graph-first navigation
+
+At startup the watcher now:
+
+- creates Qdrant payload indexes for `metadata.type`, `workspace`, `folder`,
+  `scope`, `source`, `turn_id` and `conversation_id`, so filtered recall stays
+  fast as the collection grows;
+- removes duplicate conversation summaries. The note key is
+  `(conversation_id, turn_id)`; old notes without a turn id are deduplicated
+  only when their exact document is repeated, so distinct turns are never
+  merged;
+- retries transient Qdrant 5xx/timeouts three times with a short backoff.
+
+Run maintenance manually:
+
+```bash
+node scripts/memory-dedupe.mjs --dry-run
+node scripts/memory-dedupe.mjs
+```
+
+The `knowledge` MCP server exposes graph-first tools. For a structural question,
+call `graph_query` with a small token budget before a broad grep/read loop;
+`graph_report` gives the architecture map, `graph_explain` a symbol,
+`graph_path` A→B, `graph_affected` the reverse impact of a change, and
+`graph_update` refreshes a stale graph. This keeps code knowledge out of the
+prompt until it is relevant.
+
+### Auto-compaction
+
+The default profile compacts at 160 events or 80,000 tokens, keeps the first 3
+turns, and requires 20% progress before counting a summary as successful. The
+task board and handoff note are the durable working memory after a compaction;
+`memory_search` and `memory_learn` are the durable team memory across agents.

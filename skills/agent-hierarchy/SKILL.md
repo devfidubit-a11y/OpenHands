@@ -89,7 +89,8 @@ Each delegation prompt must include:
 - user-visible acceptance criteria;
 - files/contracts that must not change;
 - commands to run and evidence to return;
-- the board command to claim/close the task.
+- the board command to claim/close the task;
+- the current handoff (`show T-0001 --json`) and any decisions already made.
 
 The child claims the task, writes files only in its assigned worktree, runs the
 checks, and returns a concise report with paths, commands, results and blockers.
@@ -105,4 +106,6 @@ Reassign or escalate when:
 - a visual change cannot be verified in the running product;
 - an agent reports a blocker twice without progress.
 
-Record the reassignment as a board note; do not silently duplicate the task.
+Record the reassignment and a new handoff as a board note; do not silently
+duplicate the task. A switching agent starts from the board, `memory_search`,
+`graph_report` and the handoff, not from a fresh exploration.

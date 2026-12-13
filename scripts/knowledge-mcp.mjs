@@ -68,6 +68,49 @@ export const KNOWLEDGE_TOOLS = [
     },
   },
   {
+    name: "graph_query",
+    description:
+      "Ask the code graph a structural question instead of reading many files: callers, dependencies, data flow, architecture, where a behavior lives. Uses a bounded graphify BFS/DFS and returns only the relevant nodes. Prefer this before broad grep/read loops; use graph_explain for one symbol and graph_path for A→B.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Any folder or file inside the project" },
+        question: { type: "string" },
+        budget: { type: "number", description: "Max output tokens (default 1200)" },
+        depth: { type: "number", description: "Traversal depth 1-6 (default 2)" },
+        dfs: { type: "boolean", description: "Trace a path instead of breadth-first" },
+      },
+      required: ["path", "question"],
+    },
+  },
+  {
+    name: "graph_affected",
+    description:
+      "Reverse traversal: find the nodes and files potentially impacted by changing a symbol, file or concept. Use before edits to scope tests and regressions.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string" },
+        node: { type: "string" },
+        depth: { type: "number", description: "Reverse depth 1-6 (default 2)" },
+      },
+      required: ["path", "node"],
+    },
+  },
+  {
+    name: "graph_god_nodes",
+    description:
+      "List the most connected architecture hubs (god nodes) in the project graph. Use for a quick architecture map before a large refactor.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string" },
+        top: { type: "number", description: "How many hubs (default 10)" },
+      },
+      required: ["path"],
+    },
+  },
+  {
     name: "graph_update",
     description:
       "Re-index the project's code graph after big changes (code only, no LLM).",
@@ -211,6 +254,57 @@ export function createKnowledgeHandlers(
           )
         ).output || "(sin camino)",
       );
+    },
+    async graph_query({ path, question, budget = 1200, depth = 2, dfs = false }) {
+      const repo = repoOf(path);
+      const result = await runGraphify(
+        [
+          "query",
+          String(question),
+          "--graph",
+          graphFile(repo),
+          "--budget",
+          String(Math.max(200, Math.min(8000, Number(budget) || 1200))),
+          "--depth",
+          String(Math.max(1, Math.min(6, Number(depth) || 2))),
+          ...(dfs ? ["--dfs"] : []),
+        ],
+        repo,
+        60_000,
+      );
+      return text(result.output || "(sin resultado)");
+    },
+    async graph_affected({ path, node, depth = 2 }) {
+      const repo = repoOf(path);
+      const result = await runGraphify(
+        [
+          "affected",
+          String(node),
+          "--graph",
+          graphFile(repo),
+          "--depth",
+          String(Math.max(1, Math.min(6, Number(depth) || 2))),
+        ],
+        repo,
+        60_000,
+      );
+      return text(result.output || "(sin resultado)");
+    },
+    async graph_god_nodes({ path, top = 10 }) {
+      const repo = repoOf(path);
+      const result = await runGraphify(
+        [
+          "god-nodes",
+          "--graph",
+          graphFile(repo),
+          "--top",
+          String(Math.max(1, Math.min(50, Number(top) || 10))),
+          "--json",
+        ],
+        repo,
+        60_000,
+      );
+      return text(result.output || "(sin resultado)");
     },
     async graph_update({ path }) {
       const repo = repoOf(path);

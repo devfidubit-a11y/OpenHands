@@ -49,6 +49,8 @@ const COMMON = [
 export const DEFAULT_ORCHESTRATION_SUFFIX = [
   "AUTOMATIC SWE ORCHESTRATION AND VERIFICATION (always on; never ask the user to request agents):",
   "- At the start of every code-changing task, delegate to `engineering-director` with the request, repository and branch. If the director is unavailable, delegate to `swe-orchestrator`. Follow its plan.",
+  "- Before exploring an unfamiliar repository, call `memory_search` and `graph_report`; for structural questions call `graph_query` with a small budget, then `graph_explain` / `graph_path` / `graph_affected` instead of reading large file sets. Use `graph_update` after a refactor.",
+  "- Memory is shared across agents. Before a compaction, switch or stop, write a task-board `handoff` with files, decisions, tests, blockers and the next step. After a switch, re-read the board and handoff before acting; save durable decisions and fixes with `memory_learn`.",
   "- The director owns the hierarchy: it creates tasks on the shared `agent-task-board`, assigns one owner per task, and delegates through `design-lead` or `delivery-lead` to the minimum specialists. Small tasks use one specialist; do not spawn everyone.",
   "- UI and UX work goes through `design-lead` -> `design-ui-senior` for visual and component quality and `design-ux-senior` for research, flows, information architecture, usability and copy; `design-color-senior` owns color. `ui-senior` and `frontend-senior` implement. Require evidence from the running product.",
   "- Delivery work goes through `delivery-lead` to frontend, backend, mobile and QA specialists. Parallel write work uses child conversations with `isolation: worktree`; never parallel writes in one worktree.",
@@ -59,6 +61,18 @@ export const DEFAULT_ORCHESTRATION_SUFFIX = [
 
 /** Hash of the previous default policy, never edited by the user. */
 export const PREVIOUS_DEFAULT_SUFFIXES = ["b11b0fd42dc7b63a"];
+/** Default auto-compaction: compact earlier, keep the first turns. */
+export const DEFAULT_CONDENSER = {
+  condenser_kind: "llm_summarizing",
+  enabled: true,
+  max_size: 160,
+  max_tokens: 80_000,
+  keep_first: 3,
+  minimum_progress: 0.2,
+  hard_context_reset_max_retries: 4,
+  hard_context_reset_context_scaling: 0.8,
+};
+
 
 const DESIGN_PRACTICES = [
   "Start with the user's goal and the main task on each screen. Read the current design system and use the ux-design, ui-design and component-design-patterns skills. If the project uses Pencil, use the pencil-design skill and its MCP for .pen files.",
@@ -394,7 +408,9 @@ export function buildExpertProfile(name, base = {}, llmProfileRef = null) {
     tools: base.tools ?? null,
     disabled_skills: [],
     system_message_suffix: spec.suffix,
-    ...(base.condenser ? { condenser: base.condenser } : {}),
+    ...(base.condenser
+      ? { condenser: { ...base.condenser, ...DEFAULT_CONDENSER } }
+      : {}),
   };
 }
 
@@ -464,7 +480,9 @@ export async function registerAgentProfiles(
     const needsPolicy =
       PREVIOUS_DEFAULT_SUFFIXES.includes(suffixHash(currentPolicy)) ||
       (currentPolicy.startsWith("AUTOMATIC SWE ORCHESTRATION AND VERIFICATION") &&
-        !currentPolicy.includes("engineering-director"));
+        (!currentPolicy.includes("engineering-director") ||
+          !currentPolicy.includes("graph_query") ||
+          !currentPolicy.includes("task-board `handoff`")));
     const needsSkills = defaultSkills.length !== (def.public_skills ?? []).length;
     if (needsPolicy || needsSkills) {
       const res = await call("POST", "/api/agent-profiles/default", {
@@ -475,6 +493,19 @@ export async function registerAgentProfiles(
           : {}),
       });
       log(`[profiles] default: ${res.ok ? "orchestration updated" : `update failed (HTTP ${res.status})`}`);
+    }
+  }
+  if (names.has("default")) {
+    const condenser = def.condenser ?? {};
+    if (
+      condenser.max_size === 240 &&
+      (condenser.max_tokens === null || condenser.max_tokens === undefined)
+    ) {
+      const res = await call("POST", "/api/agent-profiles/default", {
+        ...def,
+        condenser: { ...condenser, ...DEFAULT_CONDENSER },
+      });
+      log(`[profiles] default: ${res.ok ? "compaction tuned" : `condenser update failed (HTTP ${res.status})`}`);
     }
   }
   const expertLlmProfile = env.AGENT_PROFILES_LLM_PROFILE?.trim() || null;

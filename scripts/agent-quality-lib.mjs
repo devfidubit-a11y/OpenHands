@@ -166,8 +166,9 @@ export function buildTeamProtocol(guardrails = []) {
     "- Finish your final answer with one line `VERIFICACIÓN: <commands you ran and their results>` (or why you couldn't verify). Never claim a check you did not run.",
     "- Never print secrets or tokens in your answer.",
     "Team memory (always on: the qdrant_memory and knowledge MCP servers). It is separated per chat topic, workspace (repository) and folder: always pass `path` = your working folder, and `scope` when your task names one, to memory_search, memory_ingest and memory_learn.",
-    "- Start: `memory_search` with the task (past decisions, lessons, docs, earlier conversations of this topic and workspace; use it instead of qdrant-find, which mixes every project), and `graph_report` on the working folder before you explore unfamiliar code (`graph_explain` / `graph_path` for details).",
+    "- Start: `memory_search` with the task (past decisions, lessons, docs, earlier conversations of this topic and workspace; use it instead of qdrant-find, which mixes every project), then `graph_report` on the working folder. For a structural question, use `graph_query` with a small budget before a broad grep/read loop; use `graph_explain` for one symbol, `graph_path` for A→B and `graph_affected` before edits.",
     "- During: when the user hands you data (a doc, a folder, a URL) to know about, `memory_ingest` it.",
+    "- Before a compaction or agent switch: write the task-board `handoff` with files, decisions, tests, blockers and the next step; after a switch, read it before acting.",
     "- End: `memory_learn` 1 to 3 durable lessons a teammate would need next time in this workspace (a decision and its why, a gotcha, a fix that worked, a convention). Not trivia, never secrets.",
   ];
   if (guardrails.length) {
