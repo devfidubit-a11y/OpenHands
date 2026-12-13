@@ -36,6 +36,24 @@ Detect the repository before choosing the generic flow:
 - **OpenHands Agent Canvas / TypeScript**: `package.json` name `@openhands/agent-canvas`, `react-router.config.ts`, `src/api/agent-server-adapter.ts`, `tests/e2e/mock-llm`. Load `swe-flow-agent-canvas` and use its exact npm/Vitest/Playwright/build/release commands.
 - **Other**: use the generic flows below.
 
+## 1c. Hierarchy and pending tasks
+
+Route through the smallest tree, not a crowd:
+
+- `engineering-director` owns the root task, chooses the leads and signs off.
+- `design-lead` owns UI, UX and color; it delegates to `design-ui-senior`,
+  `design-ux-senior`, `design-color-senior`, `ui-senior` and `browser-senior`.
+- `delivery-lead` owns frontend, backend, data, infra, mobile and QA; it
+  delegates to the senior specialists and `swe-verifier`.
+- Every delegated unit gets a task on the shared `agent-task-board` with one
+  owner, priority and dependencies. The parent launches the owner; the child
+  claims it; the verifier closes it with evidence.
+- Small local work still uses one specialist and one task. Do not create lead
+  tasks for work that one agent can finish.
+
+Use `agent-hierarchy` for the full routing table and `agent-task-board` for the
+board commands.
+
 ## 2. Classify the task
 
 - **backend**: API, service, domain logic, database, auth, jobs, integrations
@@ -95,7 +113,9 @@ Use the repository's own commands; these are defaults only.
 |---|---|---|---|
 | Python backend | backend-senior, qa-engineer | code-quality-gate, qa-testing, security-audit | pytest, ruff, mypy, migrations |
 | Node/TS backend | backend-senior, qa-engineer | code-quality-gate, qa-testing, security-audit | npm/pnpm test, eslint, tsc, contract tests |
-| React/Next/Vue frontend | frontend-senior, ui-senior, design-ui-implementer | component-design-patterns, ui-design, ux-design, impeccable | vitest/jest, playwright, eslint, tsc, a11y |
+| React/Next/Vue frontend | delivery-lead, frontend-senior, ui-senior, design-ui-implementer | component-design-patterns, ui-design, ux-design, impeccable | vitest/jest, playwright, eslint, tsc, a11y |
+| Product UI / design system | design-lead, design-ui-senior, design-color-senior | ui-design, component-design-patterns, impeccable, aiux-better-* | running-product screenshots, viewport/a11y checks, visual tests |
+| UX research / flows | design-lead, design-ux-senior | ux-design, aiux-user-research, aiux-usability-testing, aiux-customer-journey-map, aiux-ux-writing | journey/flow evidence, usability notes, acceptance criteria |
 | Flutter/Dart | flutter-senior, mobile-qa-senior | flutter-expert, qa-testing | flutter analyze/test, simulator screenshots |
 | Swift/iOS | ios-senior, mobile-qa-senior | ios-simulator, qa-testing | xcodebuild test, simulator checks |
 | Kotlin/Android | android-senior, mobile-qa-senior | android-emulator, qa-testing | gradle test, emulator checks |

@@ -5,9 +5,9 @@
 #   ansible-playbook -i inventory.ini openhands.yml \
 #     -e openhands_env_file=/path/to/docker/.env
 #
-# The playbook copies the local docker/.env, builds the image on the target,
-# and starts the four compose files used by this repository. The target needs
-# a git-readable checkout and Docker. Keep secrets in the .env file, not here.
+# The playbook copies the local docker/.env, converts it to Linux paths, builds
+# the image on the target, and starts the Linux compose set. The macOS
+# compose.kingston.yml is intentionally excluded. Keep secrets in the .env file.
 - name: Deploy OpenHands Agent Canvas
   hosts: openhands
   become: true
@@ -16,12 +16,17 @@
     openhands_repo: https://github.com/devfidubit-a11y/OpenHands.git
     openhands_branch: codex/openhands-agent-quality-profiles
     openhands_env_file: "{{ playbook_dir }}/../../docker/.env"
-    openhands_image: "agent-canvas:1.53.0-agent-quality-20261211-r6"
+    openhands_image: "agent-canvas:1.53.0-agent-quality-20261213-r7"
+    openhands_projects_dir: /opt/openhands/projects
+    openhands_documents_dir: /opt/openhands/documents
+    openhands_github_ssh_dir: /opt/openhands/github-ssh
+    openhands_public_url: "http://162.35.111.18:8000"
     openhands_install_docker: true
     openhands_build_image: true
+    # Linux server profile: do not use compose.kingston.yml, which mounts the
+    # macOS-only /Volumes/KINGSTON path.
     openhands_compose_files:
       - compose.yml
-      - compose.kingston.yml
       - compose.flutter-web.yml
       - compose.local-runtime.yml
   tasks:
@@ -69,6 +74,25 @@
         state: directory
         mode: "0755"
 
+    - name: Create Linux runtime directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ openhands_projects_dir }}"
+        - "{{ openhands_documents_dir }}"
+        - "{{ openhands_documents_dir }}/Memoria"
+        - "{{ openhands_github_ssh_dir }}"
+
+    - name: Create the git include file for the container
+      ansible.builtin.copy:
+        content: |
+          [safe]
+              directory = *
+        dest: "{{ openhands_github_ssh_dir }}/gitconfig"
+        mode: "0644"
+
     - name: Checkout or update OpenHands
       ansible.builtin.git:
         repo: "{{ openhands_repo }}"
@@ -88,6 +112,25 @@
         regexp: '^AGENT_CANVAS_IMAGE='
         line: "AGENT_CANVAS_IMAGE={{ openhands_image }}"
 
+    - name: Use Linux paths in the deployment environment
+      ansible.builtin.lineinfile:
+        path: "{{ openhands_root }}/repo/docker/.env"
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      loop:
+        - { regexp: '^PUBLIC_URL=', line: 'PUBLIC_URL={{ openhands_public_url }}' }
+        - { regexp: '^PROJECTS_DIR=', line: 'PROJECTS_DIR={{ openhands_projects_dir }}' }
+        - { regexp: '^DOCUMENTS_DIR=', line: 'DOCUMENTS_DIR={{ openhands_documents_dir }}' }
+        - { regexp: '^PEN_HOST_PROJECTS_DIR=', line: 'PEN_HOST_PROJECTS_DIR={{ openhands_projects_dir }}' }
+        - { regexp: '^PEN_HOST_DOCUMENTS_DIR=', line: 'PEN_HOST_DOCUMENTS_DIR={{ openhands_documents_dir }}' }
+        - { regexp: '^MEMORY_INBOX_DIR=', line: 'MEMORY_INBOX_DIR={{ openhands_documents_dir }}/Memoria' }
+        - { regexp: '^OPENHANDS_GITHUB_SSH_DIR=', line: 'OPENHANDS_GITHUB_SSH_DIR={{ openhands_github_ssh_dir }}' }
+        - { regexp: '^COMPOSE_FILE=', line: 'COMPOSE_FILE=compose.yml:compose.flutter-web.yml:compose.local-runtime.yml' }
+        - { regexp: '^SIM_MCP_URL=', line: 'SIM_MCP_URL=' }
+        - { regexp: '^SIM_MCP_EXTRA_PATH_MAP=', line: 'SIM_MCP_EXTRA_PATH_MAP=' }
+        - { regexp: '^SIM_MCP_FLUTTER_BIN=', line: 'SIM_MCP_FLUTTER_BIN=' }
+        - { regexp: '^PEN_MCP_URL=', line: 'PEN_MCP_URL=' }
+
     - name: Build the OpenHands image on the target
       ansible.builtin.shell: |
         set -a
@@ -99,9 +142,23 @@
         executable: /bin/bash
       when: openhands_build_image | bool
 
+    - name: Ensure required external volumes exist
+      ansible.builtin.command: docker volume create {{ item }}
+      loop:
+        - agent-canvas_qdrant-data-v1203
+        - agent-canvas_mantralia-preview
+      changed_when: false
+
+    - name: Validate the Linux compose configuration
+      ansible.builtin.shell: |
+        docker compose {% for f in openhands_compose_files %}-f {{ f }} {% endfor %} config --quiet
+      args:
+        chdir: "{{ openhands_root }}/repo/docker"
+        executable: /bin/bash
+
     - name: Start the Agent Canvas stack
       ansible.builtin.shell: |
-        docker compose           {% for f in openhands_compose_files %}-f {{ f }} {% endfor %} \
+        docker compose {% for f in openhands_compose_files %}-f {{ f }} {% endfor %} \
           up -d --no-build --remove-orphans
       args:
         chdir: "{{ openhands_root }}/repo/docker"
@@ -127,7 +184,7 @@
         msg: >-
           BrowserOS is not ready (HTTP {{ openhands_browseros.stdout }}). The
           browser-senior agent will use the built-in browser tools as fallback.
-      when: openhands_browseros.stdout not in ['200', '406']
+      when: openhands_browseros.stdout | trim not in ['200', '406']
 
     - name: Show the deployed version
       ansible.builtin.command: docker inspect agent-canvas --format '{% raw %}{{ index .Config.Labels "org.opencontainers.image.version" }}{% endraw %}'

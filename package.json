@@ -89,6 +89,7 @@
     "build:mock": "npm run make-i18n && cross-env VITE_MOCK_API=true react-router build",
     "start": "npx sirv-cli build/ --single",
     "test": "npm run make-i18n && vitest run",
+    "test:agent-task": "node --test scripts/agent-task.node-test.mjs",
     "telegram-bridge": "node scripts/telegram-bridge.mjs",
     "docker:package": "node scripts/docker-package.mjs",
     "test:e2e": "playwright test --pass-with-no-tests",
