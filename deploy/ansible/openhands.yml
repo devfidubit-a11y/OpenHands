@@ -55,6 +55,7 @@
         path: "{{ openhands_env_file }}"
       register: openhands_env_stat
       delegate_to: localhost
+      become: false
 
     - name: Require the deployment environment file
       ansible.builtin.assert:
