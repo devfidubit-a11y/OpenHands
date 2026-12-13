@@ -17,7 +17,7 @@
     openhands_branch: codex/openhands-agent-quality-profiles
     openhands_env_file: "{{ playbook_dir }}/../../docker/.env"
     openhands_sync_archive: /tmp/openhands-deploy.tgz
-    openhands_image: "agent-canvas:1.53.0-agent-quality-20261213-r12"
+    openhands_image: "agent-canvas:1.54.0-agent-quality-20261213-r13"
     openhands_projects_dir: /opt/openhands/projects
     openhands_documents_dir: /opt/openhands/documents
     openhands_github_ssh_dir: /opt/openhands/github-ssh
@@ -256,7 +256,7 @@
     - name: Start the Agent Canvas stack
       ansible.builtin.shell: |
         docker compose {% for f in openhands_compose_files %}-f {{ f }} {% endfor %} \
-          up -d --no-build --remove-orphans
+          up -d --no-build
       args:
         chdir: "{{ openhands_root }}/repo/docker"
         executable: /bin/bash
