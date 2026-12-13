@@ -2,8 +2,10 @@
 
 This playbook deploys the current stack to a **Linux** host with Docker. It:
 
-- installs Docker, Compose v2, Git, curl and Node.js 24;
-- copies the existing `docker/.env`;
+- copies the complete local working tree, including `docker/.env` and untracked
+  files, excluding only generated directories (`.git`, `node_modules`,
+  `graphify-out`, builds and test output);
+- installs Docker/Compose when missing, Git, curl and Node.js 24;
 - converts the macOS paths in that file to Linux paths;
 - excludes `compose.kingston.yml` (it mounts `/Volumes/KINGSTON`);
 - builds the image on the target;
@@ -58,8 +60,8 @@ Linux.
 
 - Debian/Ubuntu with `apt`
 - Docker Engine and Compose v2
-- Git access to the private repository (`openhands_repo` and
-  `openhands_branch` are playbook variables)
+- SSH access to the target. The playbook no longer needs a Git checkout on the
+  server; it uploads the local working tree.
 - Node.js 24 for `scripts/docker-build.mjs` (or set
   `openhands_build_image=false` after loading the image separately)
 

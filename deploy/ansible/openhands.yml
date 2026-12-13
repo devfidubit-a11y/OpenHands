@@ -16,6 +16,7 @@
     openhands_repo: https://github.com/devfidubit-a11y/OpenHands.git
     openhands_branch: codex/openhands-agent-quality-profiles
     openhands_env_file: "{{ playbook_dir }}/../../docker/.env"
+    openhands_sync_archive: /tmp/openhands-deploy.tgz
     openhands_image: "agent-canvas:1.53.0-agent-quality-20261213-r12"
     openhands_projects_dir: /opt/openhands/projects
     openhands_documents_dir: /opt/openhands/documents
@@ -93,6 +94,12 @@
         state: directory
         mode: "0755"
 
+    - name: Create repository directory
+      ansible.builtin.file:
+        path: "{{ openhands_root }}/repo"
+        state: directory
+        mode: "0755"
+
     - name: Create Linux runtime directories
       ansible.builtin.file:
         path: "{{ item }}"
@@ -112,12 +119,59 @@
         dest: "{{ openhands_github_ssh_dir }}/gitconfig"
         mode: "0644"
 
-    - name: Checkout or update OpenHands
-      ansible.builtin.git:
-        repo: "{{ openhands_repo }}"
+    # Copy the actual working tree, including docker/.env and untracked local
+    # files. This avoids depending on a Git checkout and guarantees the server
+    # receives exactly what is running locally. Large generated directories are
+    # excluded because the image build recreates them.
+    - name: Build the local deployment archive
+      ansible.builtin.command:
+        argv:
+          - tar
+          - -czf
+          - "{{ openhands_sync_archive }}"
+          - --exclude=.git
+          - --exclude=node_modules
+          - --exclude=graphify-out
+          - --exclude=build
+          - --exclude=dist
+          - --exclude=.venv
+          - --exclude=.agents_tmp
+          - --exclude=coverage
+          - --exclude=playwright-report
+          - --exclude=test-results
+          - --exclude=deploy-bundle
+          - --exclude=dist-electron
+          - --exclude=resources
+          - --exclude=__tests__
+          - --exclude=tests
+          - --exclude=.react-router
+          - --exclude=.DS_Store
+          - --exclude=._*
+          - -C
+          - "{{ playbook_dir }}/../.."
+          - .
+      delegate_to: localhost
+      become: false
+      changed_when: true
+
+    - name: Upload the deployment archive
+      ansible.builtin.copy:
+        src: "{{ openhands_sync_archive }}"
+        dest: "{{ openhands_sync_archive }}"
+        mode: "0600"
+
+    - name: Extract the deployment archive
+      ansible.builtin.unarchive:
+        src: "{{ openhands_sync_archive }}"
         dest: "{{ openhands_root }}/repo"
-        version: "{{ openhands_branch }}"
-        force: false
+        remote_src: true
+        extra_opts:
+          - --overwrite
+
+    - name: Remove the deployment archive from the server
+      ansible.builtin.file:
+        path: "{{ openhands_sync_archive }}"
+        state: absent
 
     - name: Install the deployment environment file
       ansible.builtin.copy:
