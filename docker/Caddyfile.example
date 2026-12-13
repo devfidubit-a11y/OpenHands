@@ -1,0 +1,11 @@
+# Copy to Caddyfile and replace the hash:
+#   docker run --rm caddy:2 caddy hash-password --plaintext 'YOUR_TEAM_PASSWORD'
+arbitra.dracma.club {
+    encode zstd gzip
+
+    basic_auth {
+        equipo $2a$14$REPLACE_WITH_BCRYPT_HASH
+    }
+
+    reverse_proxy agent-canvas:8000
+}

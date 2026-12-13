@@ -1,0 +1,22 @@
+# Optional public HTTPS entry point for OpenHands.
+# Usage (from the docker/ directory):
+#   docker compose -f compose.yml -f compose.local-runtime.yml -f compose.caddy.yml up -d caddy
+services:
+  caddy:
+    image: caddy:2
+    container_name: agent-canvas-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - agent-canvas
+
+volumes:
+  caddy-data:
+  caddy-config:
