@@ -569,6 +569,13 @@ if [ -d "${OPENHANDS_DIR}/skills" ] && [ -d "$AGENTS_SKILLS_DIR" ]; then
     fi
   done
 fi
+# Keep the shipped OpenRouter profiles on current model ids. The server loads
+# profiles from this directory at startup, before the UI is served.
+if [ -f /opt/agent-canvas/update-openrouter-profiles.mjs ]; then
+  node /opt/agent-canvas/update-openrouter-profiles.mjs || \
+    log "WARNING: could not refresh OpenRouter model profiles"
+fi
+
 AGENTS_AGENTS_DIR="$HOME/.agents/agents"
 if [ -d /opt/agent-canvas/.agents/agents ]; then
   mkdir -p "$AGENTS_AGENTS_DIR"

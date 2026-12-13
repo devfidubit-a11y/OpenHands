@@ -257,6 +257,7 @@ COPY scripts/register-memory-mcp.mjs /opt/agent-canvas/register-memory-mcp.mjs
 COPY scripts/register-pen-mcp.mjs /opt/agent-canvas/register-pen-mcp.mjs
 COPY scripts/register-dev-mcps.mjs /opt/agent-canvas/register-dev-mcps.mjs
 COPY scripts/register-agent-profiles.mjs /opt/agent-canvas/register-agent-profiles.mjs
+COPY scripts/update-openrouter-profiles.mjs /opt/agent-canvas/update-openrouter-profiles.mjs
 COPY --chmod=0644 scripts/stack-docs-lib.mjs /opt/agent-canvas/stack-docs-lib.mjs
 COPY --chmod=0644 scripts/stack-release-history.mjs /opt/agent-canvas/stack-release-history.mjs
 COPY --chmod=0644 scripts/stack-docs-watcher.mjs /opt/agent-canvas/stack-docs-watcher.mjs

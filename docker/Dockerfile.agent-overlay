@@ -6,6 +6,7 @@ FROM ${BASE_IMAGE}
 USER root
 COPY scripts/agent-task.mjs /opt/agent-canvas/agent-task.mjs
 COPY scripts/register-agent-profiles.mjs /opt/agent-canvas/register-agent-profiles.mjs
+COPY scripts/update-openrouter-profiles.mjs /opt/agent-canvas/update-openrouter-profiles.mjs
 COPY scripts/memory-dedupe.mjs /opt/agent-canvas/memory-dedupe.mjs
 COPY scripts/memory-watcher.mjs /opt/agent-canvas/memory-watcher.mjs
 COPY scripts/memory-watcher-lib.mjs /opt/agent-canvas/memory-watcher-lib.mjs
