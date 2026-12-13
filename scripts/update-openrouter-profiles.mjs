@@ -24,6 +24,10 @@ const current = {
 const clone = {
   "gpt-6.3-astra": { from: "gpt-6.2-sol", model: "openrouter/openai/gpt-6.3-astra" },
   "claude-sonnet-5.5": { from: "claude-openrouter", model: "openrouter/anthropic/claude-sonnet-5.5" },
+  "claude-fable-5.2": { from: "claude-openrouter", model: "openrouter/anthropic/claude-fable-5.2" },
+  "gemini-4-neon": { from: "claude-openrouter", model: "openrouter/google/gemini-4-neon" },
+  "qwen4-max": { from: "deepseek-v4.1-flash-1017", model: "openrouter/qwen/qwen4-max" },
+  "glm-5.4": { from: "gpt-6.2-sol", model: "openrouter/z-ai/glm-5.4" },
 };
 
 function read(name) {
