@@ -1,6 +1,6 @@
 # Copy to Caddyfile and replace the hash:
 #   docker run --rm caddy:2 caddy hash-password --plaintext 'YOUR_TEAM_PASSWORD'
-arbitra.dracma.club {
+dev.m5dex.trade, arbitra.dracma.club {
     encode zstd gzip
 
     basic_auth {
