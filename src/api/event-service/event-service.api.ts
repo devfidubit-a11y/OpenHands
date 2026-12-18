@@ -100,6 +100,7 @@ class EventService {
 
       const params = new URLSearchParams();
       params.set("limit", String(cloudLimit));
+      if (options.body) params.set("body", options.body);
       if (options.sortOrder) params.set("sort_order", options.sortOrder);
       if (options.pageId) params.set("page_id", options.pageId);
       if (options.timestampGte)
@@ -142,6 +143,7 @@ class EventService {
       conversationId,
     ).search({
       limit,
+      ...(options.body ? { body: options.body } : {}),
       ...(options.pageId ? { page_id: options.pageId } : {}),
       ...(options.sortOrder ? { sort_order: options.sortOrder } : {}),
       ...(options.timestampGte ? { timestamp__gte: options.timestampGte } : {}),

@@ -4,7 +4,7 @@ import { useConversationDisplayTitleState } from "#/hooks/use-conversation-displ
 import { usePendingTaskAttachmentsStore } from "#/stores/pending-task-attachments-store";
 import { useConversationLaunchStore } from "#/stores/conversation-launch-store";
 import React from "react";
-import { Link2, Lock } from "lucide-react";
+import { Link2, Lock, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { useNavigation } from "#/context/navigation-context";
@@ -19,6 +19,7 @@ import { useStartTasks } from "#/hooks/query/use-start-tasks";
 import { useDeleteConversation } from "#/hooks/mutation/use-delete-conversation";
 import { useUnifiedPauseConversation } from "#/hooks/mutation/use-unified-stop-conversation";
 import { ConfirmArchiveModal } from "./confirm-archive-modal";
+import { ConversationSearchModal } from "./conversation-search-modal";
 import { ConfirmDeleteModal } from "./confirm-delete-modal";
 import { ConfirmStopModal } from "./confirm-stop-modal";
 import { NavigationLink } from "#/components/shared/navigation-link";
@@ -153,6 +154,19 @@ export function ConversationPanel({
   ] = React.useState(false);
   const [confirmDeleteAllVisible, setConfirmDeleteAllVisible] =
     React.useState(false);
+  const [conversationSearchVisible, setConversationSearchVisible] =
+    React.useState(false);
+
+  React.useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setConversationSearchVisible(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   const [deleteAllPreparation, setDeleteAllPreparation] = React.useState<
     "loading" | "ready" | "error"
   >("loading");
@@ -1618,6 +1632,16 @@ export function ConversationPanel({
               </span>
             )}
             <div className="ml-auto flex shrink-0 items-center gap-0.5">
+              <button
+                type="button"
+                data-testid="conversation-search-button"
+                aria-label="Buscar conversaciones"
+                title="Buscar conversaciones (⌘K)"
+                onClick={() => setConversationSearchVisible(true)}
+                className="rounded-md p-1.5 text-tertiary-alt transition-colors hover:bg-surface hover:text-contrast focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border"
+              >
+                <Search className="size-4" aria-hidden />
+              </button>
               <ConversationPanelNewThreadPicker
                 backendKind={activeBackend.kind}
               />
@@ -2024,6 +2048,12 @@ export function ConversationPanel({
             setConfirmStopModalVisible(false);
           }}
           onCancel={() => setConfirmStopModalVisible(false)}
+        />
+      )}
+
+      {conversationSearchVisible && (
+        <ConversationSearchModal
+          onClose={() => setConversationSearchVisible(false)}
         />
       )}
 

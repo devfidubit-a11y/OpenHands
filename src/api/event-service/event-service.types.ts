@@ -14,6 +14,8 @@ export interface EventSearchOptions {
   limit?: number;
   /** Page ID for pagination. */
   pageId?: string;
+  /** Case-insensitive text to look for in message content. */
+  body?: string;
   /** Sort order for the underlying server query. */
   sortOrder?: EventSortOrder;
   /** Filter: event timestamp >= this value (ISO 8601). */

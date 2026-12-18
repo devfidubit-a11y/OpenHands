@@ -1473,6 +1473,7 @@ class AgentServerConversationService {
   static async searchConversations(
     limit: number = 20,
     pageId?: string,
+    options: { archived?: boolean } = {},
   ): Promise<AppConversationPage> {
     if (getActiveBackend().backend.kind === "cloud") {
       return searchCloudConversations(limit, pageId);
@@ -1483,6 +1484,7 @@ class AgentServerConversationService {
     ).searchConversations({
       limit,
       page_id: pageId,
+      archived: options.archived === true,
       sort_order: ConversationSortOrder.UPDATED_AT_DESC,
     });
 
