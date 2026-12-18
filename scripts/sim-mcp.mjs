@@ -21,13 +21,14 @@
  * (default "axe" in PATH).
  */
 
-import { execFile } from "node:child_process";
+import { execFile, spawn as nodeSpawn } from "node:child_process";
 import {
   existsSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  watch,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -150,6 +151,62 @@ export function flutterArgs(args) {
     );
   return list;
 }
+
+export const HOT_TOOLS = [
+  {
+    name: "flutter_hot_run",
+    description:
+      "Start `flutter run -d <device>` for a Flutter project and keep it running with automatic hot reload. Watch lib/, assets/ and pubspec.yaml; edits trigger hot reload (Dart) or hot restart (pubspec/assets). Use an iOS simulator UDID/name or an Android emulator serial from sim_list/emu_list. Stop with flutter_hot_stop.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string" },
+        device: { type: "string" },
+        target: { type: "string", description: "e.g. lib/main_dev.dart" },
+        flavor: { type: "string" },
+        dart_defines: { type: "array", items: { type: "string" } },
+        watch: { type: "boolean", description: "automatic hot reload (default true)" },
+      },
+      required: ["project", "device"],
+    },
+  },
+  {
+    name: "flutter_hot_reload",
+    description:
+      "Send `r` to the active Flutter run: hot reload Dart changes without losing state.",
+    inputSchema: {
+      type: "object",
+      properties: { run_id: { type: "string" } },
+    },
+  },
+  {
+    name: "flutter_hot_restart",
+    description:
+      "Send `R` to the active Flutter run: hot restart and rebuild the app state.",
+    inputSchema: {
+      type: "object",
+      properties: { run_id: { type: "string" } },
+    },
+  },
+  {
+    name: "flutter_hot_status",
+    description:
+      "Show the active Flutter hot run: status, pid, device, watcher and recent output.",
+    inputSchema: {
+      type: "object",
+      properties: { run_id: { type: "string" } },
+    },
+  },
+  {
+    name: "flutter_hot_stop",
+    description:
+      "Stop the active Flutter run and its automatic watcher.",
+    inputSchema: {
+      type: "object",
+      properties: { run_id: { type: "string" } },
+    },
+  },
+];
 
 export const SIM_TOOLS = [
   {
@@ -292,6 +349,7 @@ export const SIM_TOOLS = [
       required: ["args"],
     },
   },
+  ...HOT_TOOLS,
   ...ANDROID_TOOLS,
   PIXEL_COMPARE_TOOL,
 ];
@@ -332,7 +390,7 @@ const tail = (value, max = 6000) => {
 export function createSimHandlers({
   env = process.env,
   run = defaultRun,
-  spawn = undefined,
+  spawn = nodeSpawn,
 } = {}) {
   const map = parsePathMap(env.SIM_MCP_PATH_MAP);
   const toHost = (path) => hostPath(path, map);
@@ -368,6 +426,66 @@ export function createSimHandlers({
       join(appPath, "Info.plist"),
     ]);
     return stdout.trim();
+  }
+
+  const hotRuns = new Map();
+  let hotSeq = 0;
+  let lastHotId = null;
+
+  function hotAppend(state, chunk) {
+    const value = String(chunk ?? "");
+    state.output = `${state.output}${value}`.slice(-16000);
+    if (/Flutter run key commands|A Dart VM Service|Syncing files to device/i.test(value)) {
+      state.ready = true;
+      if (state.status === "starting") state.status = "running";
+    }
+  }
+
+  function hotFind(runId) {
+    const id = String(runId ?? lastHotId ?? "").trim();
+    const state = id ? hotRuns.get(id) : null;
+    if (!state) throw new Error("no hay una ejecución Flutter activa; usa flutter_hot_run");
+    return state;
+  }
+
+  function hotSend(state, key, reason) {
+    if (!state || state.status === "exited" || state.child?.exitCode != null) {
+      throw new Error(`la ejecución ${state?.id ?? ""} ya terminó; inicia otra con flutter_hot_run`);
+    }
+    const stdin = state.child?.stdin;
+    if (!stdin || stdin.destroyed || stdin.writable === false) {
+      throw new Error("flutter run no acepta entrada; reinicia con flutter_hot_run");
+    }
+    stdin.write(`${key}\n`);
+    hotAppend(state, `\n[${reason}: ${key}]\n`);
+    return state;
+  }
+
+  function startHotWatch(state) {
+    if (typeof watch !== "function") return null;
+    try {
+      const watcher = watch(state.dir, { recursive: true }, (_event, filename) => {
+        if (!filename) return;
+        const rel = String(filename).replace(/\\/g, "/");
+        if (/(^|\/)(build|\.dart_tool|\.git|Pods|\.gradle|node_modules|\.idea)(\/|$)/.test(rel)) return;
+        if (!/\.(dart|yaml|yml|arb|json|png|jpe?g|webp|svg|ttf|otf)$/i.test(rel)) return;
+        clearTimeout(state.debounce);
+        state.debounce = setTimeout(() => {
+          if (!state.ready || state.status === "exited") return;
+          const key = /pubspec\.yaml|\.(png|jpe?g|webp|svg|ttf|otf|arb)$/i.test(rel) ? "R" : "r";
+          try {
+            hotSend(state, key, `auto ${rel}`);
+          } catch {
+            // The app may be stopping; the next status/stop reports it.
+          }
+        }, 350);
+      });
+      watcher.on("error", () => null);
+      state.watcher = watcher;
+      return watcher;
+    } catch {
+      return null;
+    }
   }
 
   return {
@@ -549,6 +667,138 @@ export function createSimHandlers({
       await run("open", ["-a", "Simulator"]).catch(() => null);
       return text(
         `App ${id} instalada y abierta en ${d.name} (${d.os}).\n${tail(build.stdout, 1500)}\nComprueba la pantalla con sim_screenshot.`,
+      );
+    },
+    async flutter_hot_run({
+      project,
+      device,
+      target,
+      flavor,
+      dart_defines = [],
+      watch: watchEnabled = true,
+    }) {
+      const dir = hostPath(project, map);
+      if (!existsSync(join(dir, "pubspec.yaml"))) {
+        throw new Error(`no hay pubspec.yaml en ${dir}; pasa la carpeta de la app Flutter`);
+      }
+      const deviceId = String(device ?? "").trim();
+      if (!deviceId) {
+        throw new Error("falta device: usa el UDID/nombre de sim_list o el serial de emu_list");
+      }
+      const args = ["run", "-d", deviceId];
+      if (target) args.push("-t", String(target));
+      if (flavor) args.push("--flavor", String(flavor));
+      for (const define of dart_defines) args.push(`--dart-define=${define}`);
+
+      const state = {
+        id: `hot-${++hotSeq}`,
+        child: null,
+        dir,
+        device: deviceId,
+        output: "",
+        ready: false,
+        status: "starting",
+        watcher: null,
+        debounce: null,
+      };
+      const child = spawn(flutter, args, {
+        cwd: dir,
+        stdio: ["pipe", "pipe", "pipe"],
+        env: process.env,
+      });
+      state.child = child;
+      if (child.stdout) child.stdout.on("data", (chunk) => hotAppend(state, chunk));
+      if (child.stderr) child.stderr.on("data", (chunk) => hotAppend(state, chunk));
+      child.on("error", (error) => {
+        state.status = "error";
+        hotAppend(state, `\n[flutter error: ${error.message}]\n`);
+      });
+      child.on("exit", (code, signal) => {
+        state.status = "exited";
+        state.exitCode = code;
+        hotAppend(
+          state,
+          `\n[flutter run exited code=${code ?? "null"} signal=${signal ?? "null"}]\n`,
+        );
+        state.watcher?.close?.();
+        state.watcher = null;
+      });
+
+      hotRuns.set(state.id, state);
+      lastHotId = state.id;
+      if (watchEnabled !== false) startHotWatch(state);
+      return text(
+        JSON.stringify({
+          run_id: state.id,
+          pid: child.pid ?? null,
+          device: deviceId,
+          watch: Boolean(state.watcher),
+          hint: "Edita lib/assets o pubspec; el watcher envía r/R. Usa sim_screenshot/emu_screenshot y flutter_hot_stop.",
+        }),
+      );
+    },
+    async flutter_hot_reload({ run_id } = {}) {
+      const state = hotFind(run_id);
+      hotSend(state, "r", "hot reload");
+      return text(
+        JSON.stringify({
+          run_id: state.id,
+          status: state.status,
+          ready: state.ready,
+          output: tail(state.output, 4000),
+        }),
+      );
+    },
+    async flutter_hot_restart({ run_id } = {}) {
+      const state = hotFind(run_id);
+      hotSend(state, "R", "hot restart");
+      return text(
+        JSON.stringify({
+          run_id: state.id,
+          status: state.status,
+          ready: state.ready,
+          output: tail(state.output, 4000),
+        }),
+      );
+    },
+    async flutter_hot_status({ run_id } = {}) {
+      const state = hotFind(run_id);
+      return text(
+        JSON.stringify({
+          run_id: state.id,
+          pid: state.child?.pid ?? null,
+          device: state.device,
+          status: state.status,
+          ready: state.ready,
+          watching: Boolean(state.watcher),
+          output: tail(state.output, 4000),
+        }),
+      );
+    },
+    async flutter_hot_stop({ run_id } = {}) {
+      const state = hotFind(run_id);
+      if (state.watcher) {
+        state.watcher.close();
+        state.watcher = null;
+      }
+      clearTimeout(state.debounce);
+      if (state.status !== "exited" && state.child?.exitCode == null) {
+        try {
+          hotSend(state, "q", "stop");
+        } catch {
+          // fall through to SIGTERM
+        }
+        await new Promise((resolveStop) => setTimeout(resolveStop, 1200));
+        if (state.child?.exitCode == null) state.child.kill("SIGTERM");
+      }
+      if (state.status !== "exited") state.status = "stopped";
+      return text(
+        JSON.stringify({
+          run_id: state.id,
+          status: state.status,
+          pid: state.child?.pid ?? null,
+          output: tail(state.output, 4000),
+        }),
       );
     },
     async flutter_cmd({ project, args }) {

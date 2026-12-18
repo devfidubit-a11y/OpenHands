@@ -1,5 +1,6 @@
 // @ts-nocheck -- tests a plain-JS script: allowJs infers `= null` defaults as type null.
 import { execFileSync } from "node:child_process";
+import { EventEmitter } from "node:events";
 import {
   mkdirSync,
   mkdtempSync,
@@ -10,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   SIM_TOOLS,
@@ -130,6 +131,54 @@ describe("sim-mcp handlers", () => {
     expect(flat).toContain(
       "xcrun simctl launch --terminate-running-process AAA com.example.app",
     );
+  });
+
+  it("starts a Flutter hot run and sends reload, restart and stop commands", async () => {
+    const host = mkdtempSync(join(tmpdir(), "sim-host-"));
+    dirs.push(host);
+    mkdirSync(join(host, "app"), { recursive: true });
+    writeFileSync(join(host, "app/pubspec.yaml"), "name: sample\n");
+    const child = new EventEmitter() as EventEmitter & {
+      pid: number;
+      stdin: { writable: boolean; destroyed: boolean; write: ReturnType<typeof vi.fn> };
+      stdout: EventEmitter;
+      stderr: EventEmitter;
+      exitCode: number | null;
+      kill: ReturnType<typeof vi.fn>;
+    };
+    child.pid = 1234;
+    child.stdin = { writable: true, destroyed: false, write: vi.fn() };
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    child.exitCode = null;
+    child.kill = vi.fn();
+    const spawn = vi.fn(() => child);
+    const handlers = createSimHandlers({
+      env: { SIM_MCP_PATH_MAP: `/projects=${host}`, FLUTTER_BIN: "flutter" },
+      spawn,
+    });
+    const started = await handlers.flutter_hot_run({
+      project: "/projects/app",
+      device: "AAA",
+      watch: false,
+    });
+    const run = JSON.parse(started.content[0].text);
+    expect(run.run_id).toMatch(/^hot-/);
+    expect(spawn).toHaveBeenCalledWith(
+      "flutter",
+      ["run", "-d", "AAA"],
+      expect.objectContaining({ cwd: join(host, "app") }),
+    );
+
+    await handlers.flutter_hot_reload({ run_id: run.run_id });
+    await handlers.flutter_hot_restart({ run_id: run.run_id });
+    await handlers.flutter_hot_stop({ run_id: run.run_id });
+    expect(child.stdin.write.mock.calls.map((call) => call[0])).toEqual([
+      "r\n",
+      "R\n",
+      "q\n",
+    ]);
+    expect(child.kill).toHaveBeenCalled();
   });
 
   it("returns a screenshot as image content", async () => {

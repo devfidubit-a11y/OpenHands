@@ -34,6 +34,8 @@ Android, through the same MCP:
 | `emu_list` | AVDs and which are running (adb serial) |
 | `emu_boot` / `emu_shutdown` | Start an AVD and wait for Android to boot (about 30 s), or stop it |
 | `flutter_run_android` | Build, install and launch the app. Use `device` with an AVD name or adb serial, or pass the AVD name in `avd` with `device` omitted. With neither, use the first running emulator or boot the first AVD. Optional build arguments are `target`, `flavor` and `dart_defines`. |
+| `flutter_hot_run` | Start `flutter run -d <device>` for an iOS simulator or Android emulator and keep it running. With `watch: true` (default), edits under `lib/`, `assets/` and `pubspec.yaml` trigger hot reload (`r`) or hot restart (`R`). Pass `project`, `device` (UDID/name or Android serial), optional `target`/`flavor`/`dart_defines`. |
+| `flutter_hot_reload` / `flutter_hot_restart` / `flutter_hot_status` / `flutter_hot_stop` | Manual reload/restart, recent output/status, and stop the active `flutter run`. A `run_id` is optional when only one run is active. |
 | `emu_screenshot` | PNG preview of the screen. Pass `save: true` to retain the original on the Mac. |
 | `emu_install` / `emu_launch` / `emu_terminate` | Any `.apk`, by path or package name |
 | `emu_open_url` | Deep links and URLs |
@@ -77,6 +79,39 @@ SIM_MCP_EXTRA_PATH_MAP=/Volumes/KINGSTON/Mandalaapp=/Volumes/KINGSTON/Mandalaapp
 Captures stay in the local shared folder until removed. The Mac gateway
 compiles the comparator from source during installation using Xcode's Swift
 compiler. Reinstall the gateway to add the tool to an existing setup.
+
+### Hot reload on the iPhone simulator or Android emulator
+
+For day-to-day Flutter changes, use the hot-run tools instead of rebuilding and
+reinstalling on every edit:
+
+1. Boot the target: `sim_boot` with an iPhone/iPad name, or `emu_boot` with an
+   AVD name. A booted simulator opens Simulator.app on the Mac; Android opens a
+   window when `EMU_WINDOW=1`, otherwise it runs headless and you verify with
+   screenshots.
+2. Start the app once:
+
+   ```text
+   flutter_hot_run {
+     "project": "/projects/my_app",
+     "device": "<simulator UDID or Android serial>",
+     "watch": true
+   }
+   ```
+
+3. Edit Dart files. The watcher debounces and sends `r` to Flutter; asset or
+   `pubspec.yaml` changes send `R`. `flutter_hot_status` shows the latest
+   `Reloaded N of M libraries` output.
+4. Verify with `sim_screenshot` or `emu_screenshot`; use `sim_ui`/`emu_ui` for
+   taps and `sim_logs`/`emu_logs` for errors.
+5. Stop with `flutter_hot_stop`. The app and the watcher are terminated; the
+   simulator/emulator stays running.
+
+The native simulator/emulator window is on the Mac, not inside the OpenHands
+web UI. OpenHands sees it through screenshots while the agent edits and hot
+reloads. For a live preview inside the browser, use the Flutter Web development
+server below; the native iOS/Android window cannot be embedded in Canvas
+without a separate VNC/streaming layer.
 
 ### Flutter Web in the Mac browser
 
