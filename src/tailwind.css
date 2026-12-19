@@ -143,7 +143,8 @@
   );
 
   /* Existing inset highlights keep their pixel geometry and public colors. */
-  --shadow-badge-inset: inset 0 1px 0 color-mix(in srgb, var(--oh-contrast) 18%, transparent);
+  --shadow-badge-inset: inset 0 1px 0
+    color-mix(in srgb, var(--oh-contrast) 18%, transparent);
   --shadow-reorder-before: inset 0 2px 0 0 var(--oh-focus);
   --shadow-reorder-after: inset 0 -2px 0 0 var(--oh-focus);
 
@@ -242,10 +243,12 @@
   --oh-modal-description-foreground: #a3a3a3;
   --oh-font-heading: inherit;
   --oh-muted: var(--cool-grey-400);
-  --oh-text-secondary: var(--cool-grey-300); /* readable secondary text */
-  --oh-text-tertiary: var(--cool-grey-200); /* tertiary, slightly dimmer */
-  --oh-text-dim: var(--cool-grey-500); /* placeholders, very muted */
-  --oh-text-subtle: var(--cool-grey-600); /* subtle labels, breadcrumbs */
+  --oh-text-secondary: var(--cool-grey-200); /* readable secondary text */
+  --oh-text-tertiary: var(
+    --cool-grey-300
+  ); /* tertiary, dimmer than secondary */
+  --oh-text-dim: var(--cool-grey-400); /* placeholders; still >=4.5:1 on base */
+  --oh-text-subtle: var(--cool-grey-500); /* very subtle labels, breadcrumbs */
   --oh-interactive-hover: var(
     --cool-grey-700
   ); /* hover on mid surfaces (800 bg) */
@@ -260,13 +263,33 @@
   ); /* selected within a panel (on 800/925 bg) */
   /* Below-composer Focus-Forward chips: one token per state so every theme
      tunes them directly (see composerChip*ClassName in form-control-classes). */
-  --oh-chip-selected: var(--cool-grey-800); /* soft tint: a chosen workspace, environment, or plugins */
-  --oh-chip-selected-hover: color-mix(in srgb, var(--oh-chip-selected) 88%, var(--oh-contrast)); /* selected chip hover, a step toward the ink */
-  --oh-chip-quiet-hover: color-mix(in srgb, var(--oh-contrast) 8%, transparent); /* hover fill for an unselected / empty chip */
-  --oh-chip-locked: color-mix(in srgb, var(--oh-contrast) 8%, transparent); /* read-only fill once a conversation has started */
-  --oh-chip-border: var(--oh-border-subtle); /* outline for unselected, locked, and disabled chips */
+  --oh-chip-selected: var(
+    --cool-grey-800
+  ); /* soft tint: a chosen workspace, environment, or plugins */
+  --oh-chip-selected-hover: color-mix(
+    in srgb,
+    var(--oh-chip-selected) 88%,
+    var(--oh-contrast)
+  ); /* selected chip hover, a step toward the ink */
+  --oh-chip-quiet-hover: color-mix(
+    in srgb,
+    var(--oh-contrast) 8%,
+    transparent
+  ); /* hover fill for an unselected / empty chip */
+  --oh-chip-locked: color-mix(
+    in srgb,
+    var(--oh-contrast) 8%,
+    transparent
+  ); /* read-only fill once a conversation has started */
+  --oh-chip-border: var(
+    --oh-border-subtle
+  ); /* outline for unselected, locked, and disabled chips */
   --oh-chip-border-hover: var(--oh-border);
-  --oh-chip-open-border: color-mix(in srgb, var(--oh-focus) 50%, var(--oh-border)); /* chip whose popover is open */
+  --oh-chip-open-border: color-mix(
+    in srgb,
+    var(--oh-focus) 50%,
+    var(--oh-border)
+  ); /* chip whose popover is open */
   --oh-context-window-foreground: var(--oh-foreground);
   --oh-context-window-track-weight: 42%;
   --oh-scrollbar: color-mix(in srgb, var(--cool-grey-400) 30%, transparent);
@@ -299,21 +322,41 @@
     --cool-grey-800
   ); /* within-panel separators, list dividers */
   --oh-separator: rgba(113, 120, 136, 0.5);
-  --oh-divider: var(--oh-border-subtle);     /* rules between rows inside a card or panel */
+  --oh-divider: var(
+    --oh-border-subtle
+  ); /* rules between rows inside a card or panel */
   --oh-focus: #ffffff;
   --oh-status-success: #1fbd53;
   --oh-status-error: #ff684e;
   --oh-link: var(--cool-grey-100);
-  --oh-info: oklch(62.3% 0.214 259.815); /* informational blue: content links, update notices */
+  --oh-info: oklch(
+    62.3% 0.214 259.815
+  ); /* informational blue: content links, update notices */
   /* Status badge fills + inks. Dark palettes keep a translucent tint, so the ink
      is lightened until it clears 4.5:1 on the tint over every panel surface.
      Light palettes override the fill with an opaque tint (see light-plus.ts). */
-  --oh-success-soft: color-mix(in srgb, var(--oh-color-success) 10%, transparent);
-  --oh-success-soft-foreground: color-mix(in srgb, var(--oh-color-success) 55%, #ffffff);
+  --oh-success-soft: color-mix(
+    in srgb,
+    var(--oh-color-success) 10%,
+    transparent
+  );
+  --oh-success-soft-foreground: color-mix(
+    in srgb,
+    var(--oh-color-success) 55%,
+    #ffffff
+  );
   --oh-warning-soft: color-mix(in srgb, var(--oh-warning) 10%, transparent);
-  --oh-warning-soft-foreground: color-mix(in srgb, var(--oh-warning) 55%, #ffffff);
+  --oh-warning-soft-foreground: color-mix(
+    in srgb,
+    var(--oh-warning) 55%,
+    #ffffff
+  );
   --oh-danger-soft: color-mix(in srgb, var(--oh-color-danger) 10%, transparent);
-  --oh-danger-soft-foreground: color-mix(in srgb, var(--oh-color-danger) 55%, #ffffff);
+  --oh-danger-soft-foreground: color-mix(
+    in srgb,
+    var(--oh-color-danger) 55%,
+    #ffffff
+  );
   --oh-info-soft: color-mix(in srgb, var(--oh-info) 10%, transparent);
   --oh-info-soft-foreground: color-mix(in srgb, var(--oh-info) 55%, #ffffff);
   --oh-radius: 8px;
@@ -944,7 +987,7 @@ code .token {
 }
 
 @utility home-launcher-top-space {
-  padding-top: max(4rem, 28vh);
+  padding-top: clamp(2rem, 14vh, 7rem);
 }
 
 /* Fixed SVG illustration coordinates stay in pixels in embedded roots. */

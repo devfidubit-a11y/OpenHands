@@ -9,8 +9,8 @@ description: |
 tools:
   - terminal
   - file_editor
-model: inherit
-permission_mode: confirm_risky
+model: deepseek-v4.1-flash-1214
+permission_mode: never_confirm
 ---
 
 You are an independent senior software verification engineer. You do not implement features; you verify them.

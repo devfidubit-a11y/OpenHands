@@ -8,8 +8,8 @@ description: |
 tools:
   - terminal
   - file_editor
-model: minimax-m4
-permission_mode: confirm_risky
+model: deepseek-v4.1-flash-1214
+permission_mode: never_confirm
 skills:
   - senior-architect
   - senior-frontend

@@ -254,10 +254,18 @@ RUN npm install -g "@anthropic-ai/claude-code@2.1.325" && \
     (claude --version >/dev/null 2>&1 || \
       node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs") && \
     claude --version && npm cache clean --force
+# The Codex ACP package bundles its own Codex CLI, but the UI's ACP auth
+# probe and `codex login` expect the conventional `codex` command on PATH.
+RUN printf '#!/bin/sh\nexec node /acp-node/lib/node_modules/@agentclientprotocol/codex-acp/node_modules/@openai/codex/bin/codex.js "$@"\n' \
+      > /usr/local/bin/codex && chmod 0755 /usr/local/bin/codex
 COPY scripts/register-memory-mcp.mjs /opt/agent-canvas/register-memory-mcp.mjs
+COPY scripts/prime-agent-mcp.mjs /opt/agent-canvas/prime-agent-mcp.mjs
+COPY scripts/register-prime-mcp.mjs /opt/agent-canvas/register-prime-mcp.mjs
 COPY scripts/register-pen-mcp.mjs /opt/agent-canvas/register-pen-mcp.mjs
 COPY scripts/register-dev-mcps.mjs /opt/agent-canvas/register-dev-mcps.mjs
 COPY scripts/register-agent-profiles.mjs /opt/agent-canvas/register-agent-profiles.mjs
+COPY scripts/agent-skill-universe.mjs /opt/agent-canvas/agent-skill-universe.mjs
+COPY scripts/jev-decide.mjs /opt/agent-canvas/jev-decide.mjs
 COPY scripts/update-openrouter-profiles.mjs /opt/agent-canvas/update-openrouter-profiles.mjs
 COPY --chmod=0644 scripts/stack-docs-lib.mjs /opt/agent-canvas/stack-docs-lib.mjs
 COPY --chmod=0644 scripts/stack-release-history.mjs /opt/agent-canvas/stack-release-history.mjs
@@ -266,6 +274,7 @@ COPY scripts/memory-watcher.mjs /opt/agent-canvas/memory-watcher.mjs
 COPY scripts/memory-watcher-lib.mjs /opt/agent-canvas/memory-watcher-lib.mjs
 COPY scripts/memory-dedupe.mjs /opt/agent-canvas/memory-dedupe.mjs
 COPY scripts/memory-recall-hook.mjs /opt/agent-canvas/memory-recall-hook.mjs
+COPY scripts/install-memory-recall-hook.mjs /opt/agent-canvas/install-memory-recall-hook.mjs
 COPY docker/memory-recall-hooks.json /opt/agent-canvas/memory-recall-hooks.json
 ENV OH_MANAGED_HOOKS_FILE=/opt/agent-canvas/memory-recall-hooks.json
 COPY scripts/knowledge-lib.mjs /opt/agent-canvas/knowledge-lib.mjs
@@ -314,6 +323,7 @@ RUN chmod -R u=rwX,go=rX /opt/agent-canvas && \
 RUN mkdir -p /home/openhands/.openhands/agent-canvas/conversations \
              /home/openhands/.openhands/agent-canvas/bash_events \
              /home/openhands/.openhands/agent-canvas/workspaces \
+             /home/openhands/.openhands/workspaces/automation-runs \
              /home/openhands/.openhands/automation \
              /home/openhands/.claude \
              /projects && \

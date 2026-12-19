@@ -15,7 +15,7 @@ const dir = join(homedir(), ".openhands", "profiles");
 if (!existsSync(dir) || process.env.OPENROUTER_PROFILE_REFRESH === "false") process.exit(0);
 
 const current = {
-  "gpt-6.2-sol": "openrouter/openai/gpt-6.3-astra",
+  "gpt-6.2-sol": "openrouter/openai/gpt-6.2-sol",
   "claude-sonnet-4-5": "openrouter/anthropic/claude-sonnet-5.5",
   "claude-opus-4-8": "openrouter/anthropic/claude-opus-5.5",
   "kimi-k2.6": "openrouter/moonshotai/kimi-k3.1-pro",

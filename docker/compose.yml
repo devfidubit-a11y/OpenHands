@@ -32,6 +32,10 @@ services:
       # The host, for the pen.dev MCP gateway (PEN_MCP_URL); built in on
       # Docker Desktop, needed on Linux.
       - "host.docker.internal:host-gateway"
+      # Pin OpenRouter to a Cloudflare edge that answers on both hosts.
+      # Docker DNS can hand aiohttp the .2.115 edge, which intermittently
+      # refuses TCP connections from the long-lived agent process.
+      - "openrouter.ai:104.18.3.115"
     env_file:
       - path: .env
         required: false
@@ -41,7 +45,10 @@ services:
       OH_AGENT_SERVER_USE_PYTHON: ${OH_AGENT_SERVER_USE_PYTHON:-false}
       # New QA, performance and security profiles use this validated LLM
       # profile; existing profile choices remain untouched.
-      AGENT_PROFILES_LLM_PROFILE: ${AGENT_PROFILES_LLM_PROFILE:-deepseek-v4.1-flash-1017}
+      AGENT_PROFILES_LLM_PROFILE: ${AGENT_PROFILES_LLM_PROFILE:-deepseek-v4.1-flash-1214}
+      # Keep Codex's ChatGPT login inside the persisted openhands-state volume;
+      # ~/.codex is otherwise a container layer and is lost on recreate.
+      CODEX_HOME: ${CODEX_HOME:-/home/openhands/.openhands/codex}
       # Public URL the automation service puts in callback links.
       AUTOMATION_BASE_URL: ${PUBLIC_URL:-http://127.0.0.1:8000}
       # Open Canvas already connected to this container's backend (the session

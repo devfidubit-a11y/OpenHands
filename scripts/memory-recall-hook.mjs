@@ -29,22 +29,29 @@ export async function recallGraphContext(event, env) {
   const graph = join(repo, "graphify-out", "graph.json");
   if (!existsSync(graph)) {
     // First task in a new workspace: build the code graph without blocking the
-    // turn. The next turn gets automatic graph context.
-    if (env.GRAPHIFY_AUTO_BUILD !== "false") {
-      const child = spawn("graphify", ["update", repo], {
-        detached: true,
-        stdio: "ignore",
-        env: { ...env, PYTHONHASHSEED: "0" },
-      });
-      child.on("error", () => {});
-      child.unref();
-    }
+    // turn. The next turn gets automatic graph context. When auto-build is
+    // disabled and there is no graph, emit nothing instead of a useless
+    // "being built" block on every turn.
+    if (env.GRAPHIFY_AUTO_BUILD === "false") return "";
+    const child = spawn("graphify", ["update", repo], {
+      detached: true,
+      stdio: "ignore",
+      env: { ...env, PYTHONHASHSEED: "0" },
+    });
+    child.on("error", () => {});
+    child.unref();
     return "Graph context: the code graph for this workspace is being built. Use graph_report on the next turn; until then use a narrow grep/read.";
   }
   const question = redactSecrets(String(prompt)).text.slice(0, 900).trim();
   if (question.length < 8) return "";
-  const budget = Math.max(200, Math.min(1200, Number(env.GRAPHIFY_QUERY_BUDGET) || 500));
-  const timeout = Math.max(400, Math.min(2400, Number(env.GRAPHIFY_QUERY_TIMEOUT_MS) || 1800));
+  const budget = Math.max(
+    200,
+    Math.min(1200, Number(env.GRAPHIFY_QUERY_BUDGET) || 500),
+  );
+  const timeout = Math.max(
+    400,
+    Math.min(2400, Number(env.GRAPHIFY_QUERY_TIMEOUT_MS) || 1800),
+  );
   const result = await runGraphify(
     [
       "query",
@@ -87,27 +94,53 @@ export async function recallConversationMemory(event, env, fetchImpl = fetch) {
           fetchImpl(url, { ...init, signal: AbortSignal.timeout(1800) }),
       });
       const where = memoryWhere({ folder });
-      const filter = memoryFilter(where, "workspace", { shared: false });
-      filter.must.push(
-        { is_empty: { key: "metadata.scope" } },
-        {
-          key: "metadata.type",
-          match: { any: ["conversation-summary", "lesson"] },
-        },
-      );
+      const baseFilter =
+        memoryFilter(where, "workspace", { shared: true }) ?? {};
+      const baseMust = Array.isArray(baseFilter.must) ? baseFilter.must : [];
+      const commonFilter = {
+        ...baseFilter,
+        must: [...baseMust, { is_empty: { key: "metadata.scope" } }],
+      };
       if (event.session_id) {
-        filter.must_not = [
+        commonFilter.must_not = [
           {
             key: "metadata.conversation_id",
             match: { value: event.session_id },
           },
         ];
       }
+      const withType = (type) => ({
+        ...commonFilter,
+        must: [
+          ...commonFilter.must,
+          { key: "metadata.type", match: { value: type } },
+        ],
+      });
       try {
-        const hits = rankByKeywords(
-          tokens,
-          await store.searchText(tokens, filter, 60),
-        ).slice(0, 3);
+        const minScore = Number(env.MEMORY_RECALL_MIN_SCORE) || 2;
+        const lessonMinScore =
+          Number(env.MEMORY_RECALL_LESSON_MIN_SCORE) || 1;
+        // Search lessons and summaries separately: a large summary corpus can
+        // otherwise fill the scroll page before a durable lesson is seen.
+        const [lessonNotes, summaryNotes] = await Promise.all([
+          store.searchText(tokens, withType("lesson"), 80),
+          store.searchText(tokens, withType("conversation-summary"), 80),
+        ]);
+        const hits = [
+          ...rankByKeywords(tokens, lessonNotes).filter(
+            (hit) => hit.score >= lessonMinScore,
+          ),
+          ...rankByKeywords(tokens, summaryNotes).filter(
+            (hit) => hit.score >= minScore,
+          ),
+        ]
+          .sort(
+            (a, b) =>
+              Number(b.metadata?.type === "lesson") -
+                Number(a.metadata?.type === "lesson") ||
+              b.score - a.score,
+          )
+          .slice(0, 3);
         if (hits.length) {
           const excerpts = hits.map(({ document }) =>
             redactSecrets(String(document)).text.slice(0, 750),

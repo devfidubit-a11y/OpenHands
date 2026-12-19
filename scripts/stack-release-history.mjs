@@ -222,6 +222,38 @@ export const RELEASE_HISTORY = {
       }),
     );
   },
+  async solidity(get) {
+    const releases = await json(
+      get,
+      "https://api.github.com/repos/argotorg/solidity/releases?per_page=100",
+    );
+    return releases
+      .map((item) => ({
+        ...item,
+        version: String(item.tag_name ?? "").replace(/^v/, ""),
+      }))
+      .filter((item) => stable.test(item.version))
+      .map((item) =>
+        release(item.version, item.html_url, item.published_at?.slice(0, 10)),
+      );
+  },
+  yul(get) {
+    return RELEASE_HISTORY.solidity(get);
+  },
+  async unity(get) {
+    const data = await json(
+      get,
+      "https://services.api.unity.com/unity/editor/release/v1/releases?limit=25&order=RELEASE_DATE_DESC&stream=LTS",
+    );
+    return (data.results ?? []).map((item) =>
+      release(
+        item.version,
+        item.releaseNotes?.url ??
+          `https://unity.com/releases/editor/whats-new/${item.version}`,
+        item.releaseDate?.slice(0, 10),
+      ),
+    );
+  },
 };
 
 /** Baseline a new feed once, then queue every unseen publication durably. */

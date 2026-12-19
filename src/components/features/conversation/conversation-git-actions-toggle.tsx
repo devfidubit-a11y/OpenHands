@@ -17,6 +17,7 @@ import { ConversationGitActionsMenu } from "./conversation-git-actions-menu";
 /** Same 28px height as overview / drawer header icon buttons. */
 const GIT_ACTIONS_BUTTON_CLASSNAME = cn(
   "inline-flex h-7 min-h-7 w-fit shrink-0 cursor-pointer items-center justify-center gap-1.5 px-2.5",
+  "max-sm:w-7 max-sm:px-0",
   "rounded-md text-xs font-normal leading-none",
   formControlBorderClassName,
   formControlTransitionClassName,
@@ -80,13 +81,14 @@ export function ConversationGitActionsToggle({
           "cursor-not-allowed opacity-50 hover:bg-transparent hover:text-muted",
         className,
       )}
+      aria-label={label}
       aria-expanded={isGitMenuOpen}
       aria-haspopup="menu"
       aria-disabled={isArchivedConversation}
       data-testid="conversation-git-actions-toggle"
     >
       <GitCommitHorizontal className="size-4 shrink-0" size={16} aria-hidden />
-      <span className="whitespace-nowrap">{label}</span>
+      <span className="hidden whitespace-nowrap sm:inline">{label}</span>
     </button>
   );
 

@@ -10,16 +10,22 @@ describe("automatic workspace memory", () => {
 
   it("requests workspace-only lessons and recovers relevant, redacted context", async () => {
     const secret = `ghp_${"x".repeat(36)}`;
-    const fetchMemory = vi.fn<typeof fetch>().mockResolvedValue(
+    const fetchMemory = vi.fn<typeof fetch>().mockImplementation(async () =>
       Response.json({
         result: {
           points: [
             {
               payload: {
                 document: `Device controls use portrait orientation. ${secret}`,
+                metadata: { type: "conversation-summary" },
               },
             },
-            { payload: { document: "Newest dependency versions." } },
+            {
+              payload: {
+                document: "Newest dependency versions.",
+                metadata: { type: "conversation-summary" },
+              },
+            },
           ],
         },
       }),
@@ -34,8 +40,13 @@ describe("automatic workspace memory", () => {
       String(fetchMemory.mock.calls[0][1]?.body),
     ).filter;
     expect(filter.must).toContainEqual({
-      key: "metadata.workspace",
-      match: { value: event.working_dir },
+      should: [
+        {
+          key: "metadata.workspace",
+          match: { value: event.working_dir },
+        },
+        { is_empty: { key: "metadata.workspace" } },
+      ],
     });
     expect(filter.must).toContainEqual({ is_empty: { key: "metadata.scope" } });
     expect(filter.must_not).toContainEqual({

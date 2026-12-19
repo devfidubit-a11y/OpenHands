@@ -72,12 +72,21 @@ has no Flutter SDK), with `project` set to the app folder:
 3. Integration (when there is `integration_test/` or the change is a flow):
    `["test", "integration_test", "-d", "<udid from sim_list>"]` (or the
    emulator serial from `emu_list` for Android).
-4. Run it: `flutter_run_ios` (builds, installs, launches), then
-   `sim_screenshot` and compare with the design or the request; `sim_logs`
-   with process `Runner` for runtime errors. Follow the ios-simulator skill.
+4. For iterative work, start **hot reload**: `flutter_hot_run` with
+   `project`, the booted simulator UDID/name (or Android serial) and
+   `watch: true`. Edit the Dart files; the watcher sends `r` (hot reload) or
+   `R` (hot restart for assets/pubspec). Follow `flutter_hot_status` for the
+   `Reloaded N of M libraries` line, `sim_screenshot` for the visual state
+   and `sim_logs` (process `Runner`) for runtime errors. Use
+   `flutter_hot_stop` when finished.
+   For a clean install or a platform/signing change, use `flutter_run_ios`
+   (builds, installs, launches), then `sim_screenshot`; follow the
+   ios-simulator skill.
 5. Android (when the change touches Android, platform channels, permissions
-   or anything that differs by platform): `flutter_run_android`, then
-   `emu_screenshot` and `emu_logs`. Follow the android-emulator skill.
+   or anything that differs by platform): boot an AVD with `emu_boot`, then
+   use `flutter_hot_run` for iterative changes (or `flutter_run_android` for
+   a clean install), followed by `emu_screenshot` and `emu_logs`. Follow the
+   android-emulator skill.
 
 Report what you ran and the result. If a step could not run (no simulator,
 build signing, missing pods), say so plainly; never claim it passed.

@@ -45,13 +45,17 @@ On the first start it summarizes the 20 most recent conversations
 
 ### Automatic recall
 
-In Docker, a managed prompt hook retrieves matching lessons and finished-turn
-summaries from the current workspace before each OpenHands or ACP turn. It
-excludes other workspaces, private Telegram topics and the current conversation.
-The hook supplies at most three excerpts as historical reference. If Qdrant
-is unavailable, the prompt proceeds. Set `MEMORY_AUTO_RECALL=false` in
-`docker/.env` to turn this off. Agent Server must support
-`OH_MANAGED_HOOKS_FILE`.
+In Docker, the entrypoint installs the managed memory hook into
+`~/.openhands/hooks.json` before starting the Agent Server. Agent Server 1.71.1
+loads `{workspace}/.openhands/hooks.json` and `~/.openhands/hooks.json`; it does
+not read `OH_MANAGED_HOOKS_FILE` directly. The hook retrieves matching lessons
+and finished-turn summaries before each OpenHands or ACP turn, excludes other
+workspaces, private Telegram topics and the current conversation, and supplies
+at most three excerpts as historical reference. Global lessons are included;
+global stack release docs are not. If Qdrant is unavailable, the prompt
+proceeds. Set `MEMORY_AUTO_RECALL=false` in `docker/.env` to turn this off.
+When the workspace has no code repo, set `GRAPHIFY_AUTO_BUILD=false` to avoid
+repeated graph-build attempts.
 
 With an Agent Server build that supports `OH_USER_PROMPT_QUEUE=true`, each
 conversation keeps its pending prompts in its persisted conversation directory.
@@ -101,8 +105,11 @@ The protocol has three steps:
 2. **While working**, it runs `memory_ingest` on any data you hand it.
 3. **At the end**, it saves 1 to 3 durable lessons with `memory_learn`.
 
-At startup the container keeps `qdrant_memory` and `knowledge` enabled. An
-entry that was disabled in Settings → MCP is switched back on. Set
+At startup the container keeps the workspace-aware `knowledge` MCP enabled.
+The legacy raw `qdrant_memory` entry is disabled by default because
+`qdrant-find` bypasses the workspace filter and costs more tokens; set
+`MEMORY_LEGACY_QDRANT_MCP=true` to expose it. An entry that was disabled in
+Settings → MCP is switched back on for `knowledge`; set
 `MEMORY_ALWAYS_ON=false` to keep a "disabled" choice.
 
 ### Separated memory: topic, workspace, folder
@@ -329,6 +336,8 @@ Installed on every start, from `skills/` in this repository:
 | `component-design-patterns` | Component APIs, composition, compound/headless components, state ownership                                                                         |
 | `senior-frontend`           | React/Next.js/Vue front ends: architecture, data, performance, accessibility, tests                                                                |
 | `senior-backend`            | APIs and services: validation, data and migrations, auth, idempotency, reliability                                                                 |
+| `db-architect`              | Schema, keys, indexes, transactions, migrations, replication, partitioning, OLTP/OLAP                                                              |
+| `rust-senior`               | Rust ownership/lifetimes, async/Tokio, unsafe/FFI, performance, tests, MSRV                                                                        |
 | `change-safety-guard`       | Impact analysis before changes; consent required for deletions, secrets, data, infra; backed-up branches                                           |
 | `feature-branch-pr`         | Branch and PR control: feature branches, worktrees for parallel agents, conventional commits, draft PRs                                            |
 | `qa-testing`                | Reviews and tests code: unit, integration, API/route handlers, component, E2E, smoke, snapshot, visual regression, performance and Core Web Vitals |

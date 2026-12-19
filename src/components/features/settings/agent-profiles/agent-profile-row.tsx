@@ -61,18 +61,21 @@ export function AgentProfileRow({
   return (
     <div
       data-testid="agent-profile-row"
-      className={cn(settingsListRowClassName, "justify-between gap-3")}
+      className={cn(
+        settingsListRowClassName,
+        "justify-between gap-3 max-sm:h-auto max-sm:min-h-14 max-sm:py-2",
+      )}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
         <span
-          className="min-w-0 max-w-full truncate text-sm font-medium text-contrast"
+          className="min-w-0 max-w-full break-words text-sm font-medium text-contrast sm:truncate"
           title={profile.name}
         >
           {profile.name}
         </span>
         {secondary ? (
           <span
-            className="min-w-0 max-w-full truncate text-sm text-muted"
+            className="min-w-0 max-w-full break-words text-xs text-muted sm:truncate sm:text-sm"
             title={secondary}
           >
             {secondary}
@@ -102,20 +105,23 @@ export function AgentProfileRow({
             onClick={() => onEdit(profile)}
             className={cn(
               settingsListIconActionButtonClassName,
-              "gap-1.5 px-2 text-sm",
+              "gap-1.5 px-2 text-sm max-sm:size-10 max-sm:gap-0 max-sm:px-0",
             )}
             data-testid="agent-profile-edit"
             aria-label={`${t(I18nKey.BUTTON$EDIT)} ${profile.name}`}
           >
             <EditIcon aria-hidden width={16} height={16} />
-            <span>{t(I18nKey.BUTTON$EDIT)}</span>
+            <span className="hidden sm:inline">{t(I18nKey.BUTTON$EDIT)}</span>
           </button>
           <EllipsisButton
             ref={triggerRef}
             onClick={() => setMenuOpen((open) => !open)}
             ariaLabel={t(I18nKey.SETTINGS$PROFILE_MENU)}
             testId="agent-profile-menu-trigger"
-            className={settingsListIconActionButtonClassName}
+            className={cn(
+              settingsListIconActionButtonClassName,
+              "max-sm:size-10",
+            )}
           />
           {menuOpen && (
             <AgentProfileActionsMenu

@@ -321,6 +321,12 @@ export function OnboardingModal({
           )}
         >
           <header className="flex flex-col gap-3 px-7 pt-7 shrink-0">
+            <div className="flex items-center justify-between gap-4 text-2xs font-medium uppercase tracking-wider text-muted">
+              <span className="truncate">{t(I18nKey.ONBOARDING$TITLE)}</span>
+              <span className="shrink-0 tabular-nums text-text-dim">
+                {currentStep + 1} / {totalSteps}
+              </span>
+            </div>
             <OnboardingProgressBar
               currentStep={currentStep}
               totalSteps={totalSteps}

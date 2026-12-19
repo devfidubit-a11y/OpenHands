@@ -795,7 +795,7 @@ describe("vite library build", () => {
       "z-index": "9999",
     });
     expect(declarations(recipe("home-launcher-top-space"))).toMatchObject({
-      "padding-top": "max(4rem,28vh)",
+      "padding-top": "clamp(2rem,14vh,7rem)",
     });
 
     expect(declarations(recipe("home-dropdown-sticky-list"))).toMatchObject({

@@ -310,6 +310,7 @@ export function Sidebar() {
       <aside
         ref={desktopSidebarRef}
         aria-label={t(I18nKey.SIDEBAR$NAVIGATION_LABEL)}
+        data-testid="sidebar"
         data-collapsed={collapsed ? "true" : "false"}
         onClick={handleCollapsedRailClick}
         onMouseEnter={() => {

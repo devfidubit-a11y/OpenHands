@@ -15,8 +15,10 @@
 from pathlib import Path
 
 import openhands.tools.file_editor.editor as editor
+import openhands.tools.terminal.definition as terminal
 import openhands.sdk.tool.builtins.vision_inspect as vision
 import openhands.sdk.utils.truncate as truncate
+import openhands.agent_server.agent_profiles_router as agent_profiles_router
 
 
 def patch_editor() -> bool:
@@ -93,5 +95,57 @@ def patch_truncate() -> bool:
     return True
 
 
-changed = [patch_editor(), patch_vision(), patch_truncate()]
+def patch_terminal_risk() -> bool:
+    """Accept the optional ``risk`` label some models add to terminal calls.
+
+    The terminal executor ignores the field. Without this, strict Action
+    validation rejects the whole call with ``extra_forbidden``.
+    """
+    path = Path(terminal.__file__)
+    source = path.read_text()
+    if "risk: str | None = Field(" in source:
+        return False
+    needle = '''class TerminalAction(Action):
+    """Schema for terminal command execution."""
+
+    command: str = Field('''
+    replacement = '''class TerminalAction(Action):
+    """Schema for terminal command execution."""
+
+    risk: str | None = Field(
+        default=None,
+        description="Optional model-provided risk label; accepted and ignored by the terminal executor.",
+    )
+    command: str = Field('''
+    if needle not in source:
+        raise SystemExit("TerminalAction command anchor not found")
+    path.write_text(source.replace(needle, replacement, 1))
+    return True
+
+
+def patch_agent_profile_limit() -> bool:
+    """Raise the hard agent-profile cap from 50 to 80.
+
+    The additional design and coding agent profiles are intentionally explicit;
+    keeping the old cap forced deletion or renaming of legacy labels.
+    """
+    path = Path(agent_profiles_router.__file__)
+    source = path.read_text()
+    old = "MAX_AGENT_PROFILES = 50"
+    new = "MAX_AGENT_PROFILES = 80"
+    if new in source:
+        return False
+    if old not in source:
+        raise SystemExit("MAX_AGENT_PROFILES anchor not found")
+    path.write_text(source.replace(old, new, 1))
+    return True
+
+
+changed = [
+    patch_editor(),
+    patch_vision(),
+    patch_truncate(),
+    patch_terminal_risk(),
+    patch_agent_profile_limit(),
+]
 print("patched", changed)

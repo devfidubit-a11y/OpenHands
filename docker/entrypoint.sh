@@ -688,6 +688,14 @@ trap cleanup EXIT
 trap 'exit 0' SIGINT SIGTERM
 # <<< docker-exit-status
 
+# Install the managed memory recall hook where the Agent Server reads it
+# (~/.openhands/hooks.json). Agent Server 1.71.1 does not read
+# OH_MANAGED_HOOKS_FILE; it merges project and user hooks.json files.
+if [ "${MEMORY_AUTO_RECALL:-true}" != "false" ]; then
+  node /opt/agent-canvas/install-memory-recall-hook.mjs ||
+    log_error "Failed to install the memory recall hook"
+fi
+
 # ── 1. Start Agent Server ────────────────────────────────────────────────────
 log "Starting agent-server on port $AGENT_SERVER_PORT..."
 
@@ -1004,6 +1012,15 @@ if [ -n "${QDRANT_URL:-}" ]; then
   OH_AGENT_SERVER_URL="http://127.0.0.1:${AGENT_SERVER_PORT}" \
   OH_SESSION_API_KEY="$EFFECTIVE_SESSION_KEY" \
     node /opt/agent-canvas/register-memory-mcp.mjs &
+fi
+
+# Prime Agent A2A bridge: with PRIME_AGENT_URL set (the Docker host runs
+# `prime-agent --mode a2a`), register the prime_agent MCP server for all agents
+# so they can delegate tasks to Prime Agent and read long-running results.
+if [ -n "${PRIME_AGENT_URL:-}" ]; then
+  OH_AGENT_SERVER_URL="http://127.0.0.1:${AGENT_SERVER_PORT}" \
+  OH_SESSION_API_KEY="$EFFECTIVE_SESSION_KEY" \
+    node /opt/agent-canvas/register-prime-mcp.mjs &
 fi
 
 # pen.dev (Pencil) design tools: with PEN_MCP_URL set (the host runs

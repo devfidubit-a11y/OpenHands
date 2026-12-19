@@ -9,6 +9,7 @@ const env = {
   OH_AGENT_SERVER_URL: "http://agent:18000/",
   OH_SESSION_API_KEY: "key",
   FASTEMBED_CACHE_PATH: "/cache",
+  MEMORY_LEGACY_QDRANT_MCP: "true",
 };
 
 function mockServer(mcpConfig: Record<string, unknown>) {
@@ -74,6 +75,23 @@ describe("registerMemoryMcp", () => {
           ["POST", "PATCH"].includes(c.init?.method ?? ""),
       ),
     ).toBe(false);
+  });
+
+
+  it("disables the legacy Qdrant memory server by default", async () => {
+    const calls = mockServer({ qdrant_memory: { enabled: true } });
+
+    expect(
+      await registerMemoryMcp(
+        { ...env, MEMORY_LEGACY_QDRANT_MCP: "false" },
+        () => {},
+      ),
+    ).toBe("disabled");
+    const patch = calls.find(
+      (c) =>
+        c.url.includes("qdrant_memory") && c.init?.method === "PATCH",
+    );
+    expect(JSON.parse(String(patch?.init?.body))).toEqual({ enabled: false });
   });
 
   it("does nothing without QDRANT_URL", async () => {

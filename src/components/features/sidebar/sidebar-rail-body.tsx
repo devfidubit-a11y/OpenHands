@@ -194,6 +194,17 @@ export function SidebarRailBody({
               className={cn(SIDEBAR_ICON_SLOT_CLASS, "overflow-visible")}
             />
           </div>
+          {!collapsed ? (
+            <span className="ml-2 flex min-w-0 items-center gap-2">
+              <span
+                className="size-1.5 shrink-0 rounded-full bg-accent"
+                aria-hidden
+              />
+              <span className="truncate text-sm-plus font-semibold tracking-tight text-contrast">
+                {t(I18nKey.BRANDING$OPENHANDS)}
+              </span>
+            </span>
+          ) : null}
           {collapsed && showCollapseToggle ? (
             <button
               type="button"
@@ -245,7 +256,10 @@ export function SidebarRailBody({
         ) : null}
       </div>
 
-      <nav className={sidebarNavListClassName(collapsed)}>
+      <nav
+        data-testid="sidebar-nav"
+        className={sidebarNavListClassName(collapsed)}
+      >
         {inProject ? (
           // A project has the sidebar to itself: the app's navigation gives
           // way to one row that leads back to where the user came from.

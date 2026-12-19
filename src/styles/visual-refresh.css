@@ -1,0 +1,181 @@
+/* OpenHands visual refresh: warm graphite, brass accent, editorial hierarchy.
+ * Additive only: it reads the active theme tokens, so every color theme keeps
+ * its own palette and contrast. Keep selectors tied to stable test ids. */
+
+[data-testid="home-screen"] {
+  background:
+    radial-gradient(
+      1100px 540px at 50% -14%,
+      color-mix(in srgb, var(--oh-accent) 13%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      760px 460px at 88% 12%,
+      color-mix(in srgb, var(--oh-accent) 5%, transparent),
+      transparent 72%
+    ),
+    var(--oh-color-base);
+}
+
+[data-testid="home-header-title"] {
+  padding-top: 0.35rem;
+}
+
+.home-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--oh-accent) 24%, var(--oh-border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--oh-accent) 6%, var(--oh-surface-raised));
+  padding: 0.3rem 0.75rem;
+  color: var(--oh-text-secondary);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.home-title {
+  font-family:
+    "Outfit",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  font-size: clamp(2.35rem, 4.2vw, 3.35rem);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  color: color-mix(in srgb, var(--oh-contrast) 96%, var(--oh-accent));
+  text-wrap: balance;
+}
+
+.home-subtitle {
+  max-width: 38rem;
+  color: var(--oh-text-secondary);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+/* The home composer is the primary action: give it depth and a brass send. */
+[data-testid="home-chat-launcher"] [data-testid="chat-input-container"] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--oh-surface-raised) 94%, var(--oh-accent) 6%),
+    var(--oh-surface)
+  );
+  border-color: color-mix(in srgb, var(--oh-accent) 26%, var(--oh-border));
+  box-shadow:
+    0 1px 0 color-mix(in srgb, #ffffff 6%, transparent) inset,
+    0 30px 90px -42px color-mix(in srgb, var(--oh-accent) 30%, #000000);
+}
+
+[data-testid="home-chat-launcher"]
+  [data-testid="chat-input-container"]:has(.chat-input:focus) {
+  border-color: color-mix(in srgb, var(--oh-accent) 58%, var(--oh-border));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--oh-accent) 36%, transparent),
+    0 0 0 4px color-mix(in srgb, var(--oh-accent) 10%, transparent),
+    0 30px 90px -42px color-mix(in srgb, var(--oh-accent) 34%, #000000);
+}
+
+[data-testid="home-chat-launcher"]
+  [data-testid="submit-button"]:not(:disabled) {
+  background: var(--oh-accent);
+  color: var(--oh-accent-foreground);
+}
+
+[data-testid="home-chat-launcher"]
+  [data-testid="submit-button"]:not(:disabled):hover {
+  background: color-mix(in srgb, var(--oh-accent) 88%, #ffffff);
+}
+
+/* Brand rail: warm surface, brass active marker, readable wordmark. */
+[data-testid="sidebar"] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--oh-surface) 42%, var(--oh-color-base)),
+    var(--oh-color-base) 62%
+  );
+}
+
+[data-testid="sidebar-nav"] a[aria-current="page"] {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--oh-accent) 13%, transparent),
+    transparent 78%
+  );
+  box-shadow: inset 2px 0 0 var(--oh-accent);
+}
+
+/* Automation rail: quieter chrome, warmer hover, a small lift. */
+[data-testid="recommended-automations-rail"]
+  button[data-testid^="recommended-automation-rail-card-"] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--oh-surface-raised) 96%, var(--oh-accent) 4%),
+    var(--oh-surface)
+  );
+  box-shadow: 0 1px 0 color-mix(in srgb, #ffffff 5%, transparent) inset;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+[data-testid="recommended-automations-rail"]
+  button[data-testid^="recommended-automation-rail-card-"]:hover {
+  border-color: color-mix(in srgb, var(--oh-accent) 40%, var(--oh-border));
+  box-shadow:
+    0 14px 34px -20px rgb(0 0 0 / 0.85),
+    0 1px 0 color-mix(in srgb, #ffffff 6%, transparent) inset;
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="recommended-automations-rail"]
+    button[data-testid^="recommended-automation-rail-card-"]:hover {
+    transform: none;
+  }
+}
+
+/* Onboarding: one composed surface, brass progress, brass selection. */
+[data-testid="onboarding-modal"] {
+  border-color: color-mix(in srgb, var(--oh-accent) 18%, var(--oh-border));
+  background:
+    radial-gradient(
+      620px 220px at 50% 0%,
+      color-mix(in srgb, var(--oh-accent) 8%, transparent),
+      transparent 74%
+    ),
+    var(--oh-color-base-secondary);
+  box-shadow:
+    0 40px 120px -46px rgb(0 0 0 / 0.9),
+    0 1px 0 color-mix(in srgb, #ffffff 6%, transparent) inset;
+}
+
+[data-testid="onboarding-progress-bar"] [data-state="current"] {
+  background: var(--oh-accent);
+}
+
+[data-testid="onboarding-progress-bar"] [data-state="completed"] {
+  background: color-mix(in srgb, var(--oh-accent) 68%, var(--oh-border));
+}
+
+[data-testid^="onboarding-agent-option-"][data-selected="true"] {
+  border-color: color-mix(in srgb, var(--oh-accent) 58%, var(--oh-border));
+  background: color-mix(in srgb, var(--oh-accent) 8%, var(--oh-surface));
+}
+
+[data-testid^="onboarding-agent-option-"][data-selected="true"] .lucide-check {
+  color: var(--oh-accent);
+}
+
+/* Keep the model pill's metadata readable without stealing composer width. */
+[data-testid="chat-input-llm-model"] {
+  font-variant-numeric: tabular-nums;
+}

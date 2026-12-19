@@ -234,11 +234,23 @@ export const MEMORY_LEVELS = ["tema", "carpeta", "workspace", "todo"];
  * them; `{shared: false}` leaves them out (per-workspace counts).
  * Without a workspace there is nothing to separate by, so it's unfiltered.
  */
-export function memoryFilter(where, level = "tema", { shared = true } = {}) {
+export function memoryFilter(
+  where,
+  level = "tema",
+  { shared = true, includeStackDocs = false } = {},
+) {
   const { scope, workspace, folder } = where ?? {};
-  if (level === "todo" || !workspace) return null;
+  const stackDocs = {
+    key: "metadata.type",
+    match: { value: "stack-docs" },
+  };
+  const excludeStackDocs = includeStackDocs ? null : { must_not: [stackDocs] };
+  if (level === "todo" || !workspace) return excludeStackDocs;
   if (level === "carpeta" && folder)
-    return { must: [{ key: "metadata.folder", match: { value: folder } }] };
+    return {
+      must: [{ key: "metadata.folder", match: { value: folder } }],
+      ...(excludeStackDocs ?? {}),
+    };
   const mine = { key: "metadata.workspace", match: { value: workspace } };
   const must = [
     shared
@@ -252,7 +264,7 @@ export function memoryFilter(where, level = "tema", { shared = true } = {}) {
         { is_empty: { key: "metadata.scope" } },
       ],
     });
-  return { must };
+  return { must, ...(excludeStackDocs ?? {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -610,7 +622,9 @@ export async function dedupeSummaries(
 ) {
   const points = await rest.scrollAll({
     filter: {
-      must: [{ key: "metadata.type", match: { value: "conversation-summary" } }],
+      must: [
+        { key: "metadata.type", match: { value: "conversation-summary" } },
+      ],
     },
   });
   const groups = new Map();
@@ -641,7 +655,9 @@ export async function dedupeSummaries(
   for (let index = 0; index < duplicates.length; index += batchSize) {
     const batch = duplicates.slice(index, index + batchSize);
     if (dryRun) {
-      log(`[memory] dry-run: would delete ${batch.length} duplicate summary note(s)`);
+      log(
+        `[memory] dry-run: would delete ${batch.length} duplicate summary note(s)`,
+      );
     } else {
       await rest.deletePoints(batch);
       log(`[memory] deleted ${batch.length} duplicate summary note(s)`);
@@ -842,10 +858,52 @@ export function runGraphify(args, cwd, timeoutMs = 180_000) {
   });
 }
 
+/**
+ * Keep the useful graph sections when the raw report is huge: cap the long
+ * community lists first so God Nodes, connections and cycles survive.
+ */
+export function compactGraphReport(text, maxChars = 9_000) {
+  const source = String(text ?? "");
+  const sections = [];
+  let current = { title: "", lines: [] };
+  for (const line of source.split("\n")) {
+    if (line.startsWith("## ")) {
+      if (current.title || current.lines.length) sections.push(current);
+      current = { title: line, lines: [] };
+    } else {
+      current.lines.push(line);
+    }
+  }
+  if (current.title || current.lines.length) sections.push(current);
+  const compacted = sections
+    .map((section) => {
+      if (/Community Hubs/i.test(section.title)) {
+        return [
+          section.title,
+          ...section.lines.slice(0, 14),
+          "… (community list capped; use graph_query/graph_explain)",
+        ].join("\n");
+      }
+      if (/^## Communities/i.test(section.title)) {
+        return [
+          section.title,
+          ...section.lines.slice(0, 8),
+          "… (communities capped)",
+        ].join("\n");
+      }
+      return [section.title, ...section.lines].join("\n");
+    })
+    .join("\n")
+    .trim();
+  return compacted.length > maxChars
+    ? `${compacted.slice(0, maxChars)}\n… (recortado; usa graph_explain para un nodo)`
+    : compacted;
+}
+
 /** GRAPH_REPORT.md of the project (built first when missing). */
 export async function graphReport(
   path,
-  { maxChars = 14_000, build = true } = {},
+  { maxChars = 9_000, build = true } = {},
 ) {
   const repo = findRepoRoot(path);
   if (!repo)
@@ -872,9 +930,6 @@ export async function graphReport(
   return {
     ok: true,
     repo,
-    text:
-      text.length > maxChars
-        ? `${text.slice(0, maxChars)}\n… (recortado; usa graph_explain para un nodo)`
-        : text,
+    text: compactGraphReport(text, maxChars),
   };
 }

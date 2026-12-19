@@ -6,7 +6,7 @@ without anyone doing anything:
 1. **Source: Context7.** The `context7` MCP gives every agent current,
    version-specific docs and code examples for libraries and frameworks:
    Flutter, Dart packages, Node, Next.js, NestJS, React, Python, Rust, Go,
-   .NET, Java, and thousands more. The agent calls `resolve-library-id`,
+   .NET, Java, Unity, Solidity/Yul, and thousands more. The agent calls `resolve-library-id`,
    then asks the docs for that library and topic.
    - It is registered on startup and points to
      `https://mcp.context7.com/mcp`.
@@ -42,6 +42,9 @@ without anyone doing anything:
 | Go                      | `go.dev/doc/devel/release`                         | Individual release entries                                                                      |
 | C# / .NET               | .NET release metadata                              | Release notes for active and maintenance channels                                               |
 | C++                     | LLVM/Clang Atom feed and paginated release history | Tagged LLVM/Clang compiler releases. See the engineering catalog for the ISO language standard. |
+| Solidity                | GitHub releases (`argotorg/solidity`)              | Tagged Solidity releases, docs and 0.9 breaking changes                                         |
+| Yul / EVM assembly      | Solidity release stream                            | Yul dialect docs and inline-assembly reference shipped with Solidity                            |
+| Unity                   | Unity Editor release API (LTS stream)              | Unity LTS version, release notes and versioned manual                                           |
 | JavaScript / TypeScript | npm TypeScript package history                     | Tagged TypeScript releases. The current note also reports the ECMAScript edition.               |
 | Java                    | Adoptium GA history                                | Temurin releases for the current feature and LTS lines listed by Adoptium                       |
 
@@ -68,13 +71,13 @@ directly from their publisher through the engineering catalog.
 
 ## Settings (`docker/.env`)
 
-| Variable                | Default |                                                                                         |
-| ----------------------- | ------- | --------------------------------------------------------------------------------------- |
-| `STACK_DOCS_WATCH`      | `true`  | `false` turns the daemon off                                                            |
-| `STACK_DOCS_INTERVAL_H` | `1`     | Hours between checks (minimum 1)                                                        |
-| `STACK_DOCS_STACKS`     | all     | Comma list: `flutter,dart,node,nextjs,nestjs,python,rust,go,csharp,cpp,javascript,java` |
-| `STACK_DOCS_INGEST`     | `true`  | `false` keeps the local release archive and skips Qdrant indexing                       |
-| `STACK_DOCS_ALWAYS_ON`  | `true`  | `false` skips the always-on note                                                        |
+| Variable                | Default |                                                                                                            |
+| ----------------------- | ------- | ---------------------------------------------------------------------------------------------------------- |
+| `STACK_DOCS_WATCH`      | `true`  | `false` turns the daemon off                                                                               |
+| `STACK_DOCS_INTERVAL_H` | `1`     | Hours between checks (minimum 1)                                                                           |
+| `STACK_DOCS_STACKS`     | all     | Comma list: `flutter,dart,node,nextjs,nestjs,python,rust,go,csharp,cpp,solidity,yul,unity,javascript,java` |
+| `STACK_DOCS_INGEST`     | `true`  | `false` keeps the local release archive and skips Qdrant indexing                                          |
+| `STACK_DOCS_ALWAYS_ON`  | `true`  | `false` skips the always-on note                                                                           |
 
 The persistent state directory contains `stack-docs-state.json` (last check,
 seen releases and pending work) and `stack-docs-releases/<stack>/<version>.json`

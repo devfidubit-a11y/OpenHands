@@ -136,6 +136,58 @@ export async function registerMcpServer(
   return "registered";
 }
 
+/**
+ * Switch one existing MCP entry on/off without touching its configuration or
+ * secrets. Returns "disabled", "enabled", "absent", "unreachable" or "failed".
+ */
+export async function setMcpServerEnabled(
+  env,
+  key,
+  enabled,
+  { log = console.log, tag = "mcp", timeoutMs = 10_000 } = {},
+) {
+  const base = (env.OH_AGENT_SERVER_URL || "http://127.0.0.1:18000").replace(
+    /\/+$/,
+    "",
+  );
+  const headers = { "Content-Type": "application/json" };
+  if (env.OH_SESSION_API_KEY) {
+    headers["X-Session-API-Key"] = env.OH_SESSION_API_KEY;
+  }
+  const settings = await waitForServer(base, headers, timeoutMs);
+  if (!settings) {
+    log(`[${tag}] Agent Server not reachable; ${key} not changed`);
+    return "unreachable";
+  }
+  const existing = settings.agent_settings?.mcp_config?.[key];
+  if (!existing) {
+    log(`[${tag}] ${key} is not configured`);
+    return "absent";
+  }
+  if (existing.enabled === enabled) {
+    log(`[${tag}] ${key} already ${enabled ? "enabled" : "disabled"}`);
+    return enabled ? "enabled" : "disabled";
+  }
+  const res = await fetch(
+    `${base}/api/settings/mcp/${encodeURIComponent(key)}`,
+    {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ enabled }),
+    },
+  );
+  if (!res.ok) {
+    log(
+      `[${tag}] ${enabled ? "enabling" : "disabling"} ${key} failed: HTTP ${res.status}`,
+    );
+    return "failed";
+  }
+  log(
+    `[${tag}] ${key} ${enabled ? "enabled" : "disabled"} (workspace-aware knowledge tools remain)`,
+  );
+  return enabled ? "enabled" : "disabled";
+}
+
 export async function registerMemoryMcp(env = process.env, log = console.log) {
   if (!env.QDRANT_URL) {
     log("[memory] QDRANT_URL not set; skipping memory MCP registration");
@@ -143,12 +195,24 @@ export async function registerMemoryMcp(env = process.env, log = console.log) {
   }
   // MEMORY_ALWAYS_ON=false keeps a user's "disabled" choice in Settings → MCP.
   const ensureEnabled = env.MEMORY_ALWAYS_ON !== "false";
-  const memory = await registerMcpServer(
-    env,
-    MEMORY_MCP_KEY,
-    buildMemoryMcpServer(env),
-    { log, tag: "memory", ensureEnabled },
-  );
+  // The raw qdrant-find/qdrant-store surface bypasses workspace filters and
+  // costs 3-4x the tokens of memory_search. Keep it off by default; the
+  // knowledge MCP has the safe, workspace-aware tools.
+  const legacyQdrant = env.MEMORY_LEGACY_QDRANT_MCP === "true";
+  let memory;
+  if (legacyQdrant) {
+    memory = await registerMcpServer(
+      env,
+      MEMORY_MCP_KEY,
+      buildMemoryMcpServer(env),
+      { log, tag: "memory", ensureEnabled },
+    );
+  } else {
+    memory = await setMcpServerEnabled(env, MEMORY_MCP_KEY, false, {
+      log,
+      tag: "memory",
+    });
+  }
   if (memory === "unreachable") return memory;
   await registerMcpServer(
     env,

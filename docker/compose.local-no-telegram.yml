@@ -1,0 +1,7 @@
+# Local-only override: the Mac stack and the remote server share one Telegram
+# bot token, and Telegram permits only one getUpdates consumer. The server owns
+# the bot; keep the local bridge off so the remote bot works.
+services:
+  agent-canvas:
+    environment:
+      TELEGRAM_BOT_TOKEN: ""

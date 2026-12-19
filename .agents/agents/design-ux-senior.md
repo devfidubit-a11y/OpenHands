@@ -11,8 +11,8 @@ tools:
   - terminal
   - file_editor
   - browser_tool_set
-model: claude-openrouter
-permission_mode: confirm_risky
+model: deepseek-v4.1-flash-1214
+permission_mode: never_confirm
 skills:
   - ux-design
   - aiux-user-research

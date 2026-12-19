@@ -239,6 +239,11 @@ describe("separated memory (topic, workspace, folder)", () => {
     const workspaceOrGlobal = {
       should: [mine, { is_empty: { key: "metadata.workspace" } }],
     };
+    const noStackDocs = {
+      must_not: [
+        { key: "metadata.type", match: { value: "stack-docs" } },
+      ],
+    };
     expect(memoryFilter(where, "tema")).toEqual({
       must: [
         workspaceOrGlobal,
@@ -249,18 +254,24 @@ describe("separated memory (topic, workspace, folder)", () => {
           ],
         },
       ],
+      ...noStackDocs,
     });
     expect(memoryFilter(where, "carpeta")).toEqual({
       must: [{ key: "metadata.folder", match: { value: "/w/web" } }],
+      ...noStackDocs,
     });
     expect(memoryFilter(where, "workspace")).toEqual({
       must: [workspaceOrGlobal],
+      ...noStackDocs,
     });
     // Counting one workspace's own notes leaves global ones out.
     expect(memoryFilter(where, "workspace", { shared: false })).toEqual({
       must: [mine],
+      ...noStackDocs,
     });
-    expect(memoryFilter(where, "todo")).toBeNull();
+    // Stack release docs are opt-in; todo still excludes them by default.
+    expect(memoryFilter(where, "todo")).toEqual(noStackDocs);
+    expect(memoryFilter(where, "todo", { includeStackDocs: true })).toBeNull();
   });
 
   it("stores lessons and ingested files with their place", async () => {

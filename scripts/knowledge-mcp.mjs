@@ -74,11 +74,23 @@ export const KNOWLEDGE_TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "Any folder or file inside the project" },
+        path: {
+          type: "string",
+          description: "Any folder or file inside the project",
+        },
         question: { type: "string" },
-        budget: { type: "number", description: "Max output tokens (default 1200)" },
-        depth: { type: "number", description: "Traversal depth 1-6 (default 2)" },
-        dfs: { type: "boolean", description: "Trace a path instead of breadth-first" },
+        budget: {
+          type: "number",
+          description: "Max output tokens (default 1200)",
+        },
+        depth: {
+          type: "number",
+          description: "Traversal depth 1-6 (default 2)",
+        },
+        dfs: {
+          type: "boolean",
+          description: "Trace a path instead of breadth-first",
+        },
       },
       required: ["path", "question"],
     },
@@ -123,7 +135,7 @@ export const KNOWLEDGE_TOOLS = [
   {
     name: "memory_search",
     description:
-      "Search the team memory of YOUR topic, workspace and folder (past decisions, lessons, docs, earlier conversations). Use it instead of qdrant-find: it never mixes other projects or chats in. Global knowledge (stack docs, data added through the memory service) is included. Hybrid: matches meaning and exact words (versions, error codes, names). level: tema (default: this chat/topic plus what this workspace shares), carpeta (this folder only), workspace (the whole repository), todo (everything, only when asked).",
+      "Search the team memory of YOUR topic, workspace and folder (past decisions, lessons, docs, earlier conversations). Use it instead of qdrant-find: it never mixes other projects or chats in. Global stack release docs are excluded by default; set include_stack_docs true only when the task is about a framework or version. Hybrid: matches meaning and exact words (versions, error codes, names). level: tema (default: this chat/topic plus what this workspace shares), carpeta (this folder only), workspace (the whole repository), todo (everything, only when asked).",
     inputSchema: {
       type: "object",
       properties: {
@@ -139,7 +151,12 @@ export const KNOWLEDGE_TOOLS = [
             "Your chat/topic memory scope, when the task gave you one",
         },
         level: { type: "string", enum: MEMORY_LEVELS },
-        limit: { type: "number", description: "Max results (default 8)" },
+        limit: { type: "number", description: "Max results (default 3)" },
+        include_stack_docs: {
+          type: "boolean",
+          description:
+            "Include global stack release docs (default false; enable only for framework/version questions)",
+        },
       },
       required: ["query", "path"],
     },
@@ -255,7 +272,13 @@ export function createKnowledgeHandlers(
         ).output || "(sin camino)",
       );
     },
-    async graph_query({ path, question, budget = 1200, depth = 2, dfs = false }) {
+    async graph_query({
+      path,
+      question,
+      budget = 1200,
+      depth = 2,
+      dfs = false,
+    }) {
       const repo = repoOf(path);
       const result = await runGraphify(
         [
@@ -315,11 +338,19 @@ export function createKnowledgeHandlers(
           : `graphify update falló: ${result.output.slice(-800)}`,
       );
     },
-    async memory_search({ query, path, scope = null, level = "tema", limit }) {
+    async memory_search({
+      query,
+      path,
+      scope = null,
+      level = "tema",
+      limit,
+      include_stack_docs = false,
+    }) {
       const found = await memory.search({
         query,
         level,
         limit,
+        includeStackDocs: include_stack_docs === true,
         where: memoryWhere({ scope, folder: path }),
       });
       return text(

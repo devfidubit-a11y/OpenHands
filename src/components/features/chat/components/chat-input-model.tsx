@@ -20,20 +20,29 @@ import { getLockedCloudHost } from "#/api/agent-server-config";
 import { chatInputPillButtonClassName } from "#/utils/form-control-classes";
 import React from "react";
 
-const MODEL_LABEL_MAX_CHARS = 10;
+const MODEL_LABEL_MAX_CHARS = 28;
 // ACP surfaces show the provider's human label (e.g. "Claude Opus 4.7"),
 // which is longer than a raw model id, so the inline button gets a wider cap
 // before truncating. The full string still shows in the title + popover.
 const ACP_MODEL_LABEL_MAX_CHARS = 22;
 
+/** Keep the model's last path segment and any " · effort" suffix readable. */
+function shortModelLabel(model: string): string {
+  const [base, ...suffix] = model.split(" · ");
+  const shortBase = base.split("/").filter(Boolean).pop() ?? base;
+  return [shortBase, ...suffix].join(" · ");
+}
+
 function truncateModelLabel(
   model: string,
   maxChars: number = MODEL_LABEL_MAX_CHARS,
 ): string {
-  if (model.length <= maxChars) {
-    return model;
-  }
-  return `${model.slice(0, maxChars)}…`;
+  const [base, ...suffix] = shortModelLabel(model).split(" · ");
+  const suffixText = suffix.length > 0 ? ` · ${suffix.join(" · ")}` : "";
+  const available = Math.max(8, maxChars - suffixText.length);
+  const baseText =
+    base.length <= available ? base : `${base.slice(0, available)}…`;
+  return `${baseText}${suffixText}`;
 }
 
 interface ChatInputModelMenuContentProps {

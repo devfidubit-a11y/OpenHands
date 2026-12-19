@@ -70,6 +70,7 @@ const getSchemaFieldDefaultValue = (
 
 const KNOWN_PROVIDER_DEFAULT_BASE_URLS: Partial<Record<string, Set<string>>> = {
   openai: new Set(["https://api.openai.com", "https://api.openai.com/v1"]),
+  openrouter: new Set(["https://openrouter.ai/api/v1"]),
   moonshot: new Set(["https://api.kimi.com/coding/v1"]),
 };
 
@@ -206,15 +207,26 @@ export function LlmSettingsScreen({
       filteredSchema: SettingsSchema,
     ): SettingsView => {
       const schemaView = inferInitialView(currentSettings, filteredSchema);
-      if (schemaView !== "basic") {
-        return schemaView;
-      }
-
       const currentModel = currentSettings.llm_model ?? "";
       const trimmedBaseUrl = currentSettings.llm_base_url?.trim() ?? "";
       const hasCustomBaseUrl =
         trimmedBaseUrl.length > 0 &&
         !isProviderDefaultBaseUrl(currentModel, trimmedBaseUrl);
+
+      // A normal provider endpoint (OpenRouter, OpenAI, Moonshot) must land on
+      // the Basic connection form even when tuning fields such as retries or
+      // timeouts differ from their defaults; those belong in Advanced/All.
+      if (schemaView !== "basic") {
+        const provider = extractModelAndProvider(currentModel).provider;
+        const knownProvider =
+          provider !== null &&
+          Object.prototype.hasOwnProperty.call(
+            KNOWN_PROVIDER_DEFAULT_BASE_URLS,
+            provider,
+          );
+        if (!hasCustomBaseUrl && knownProvider) return "basic";
+        return schemaView;
+      }
 
       return hasCustomBaseUrl ? "all" : "basic";
     },

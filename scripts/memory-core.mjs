@@ -90,6 +90,26 @@ export function describePlace(where, level) {
   return `${where.workspace}${level === "tema" && where.scope ? ` · tema ${where.scope}` : ""}`;
 }
 
+/** Prefer two hits per source, then fill with the rest, preserving rank. */
+export function diversifyBySource(hits, maxPerSource = 2) {
+  const counts = new Map();
+  const primary = [];
+  const deferred = [];
+  for (const hit of Array.isArray(hits) ? hits : []) {
+    const source = String(
+      hit?.metadata?.source ?? hit?.metadata?.conversation_id ?? "",
+    );
+    const count = source ? (counts.get(source) ?? 0) : 0;
+    if (!source || count < maxPerSource) {
+      primary.push(hit);
+      if (source) counts.set(source, count + 1);
+    } else {
+      deferred.push(hit);
+    }
+  }
+  return [...primary, ...deferred];
+}
+
 export function createMemory(
   env = process.env,
   { qdrant = null, rest = null, log = () => {} } = {},
@@ -140,8 +160,9 @@ export function createMemory(
     async search({
       query,
       level = "tema",
-      limit = 8,
+      limit = 3,
       where = null,
+      includeStackDocs = false,
       ...placeInput
     }) {
       const text = String(query ?? "").trim();
@@ -149,7 +170,7 @@ export function createMemory(
       if (!MEMORY_LEVELS.includes(level))
         throw new Error(`level must be one of ${MEMORY_LEVELS.join(", ")}`);
       const at = where ?? place(placeInput);
-      const filter = memoryFilter(at, level);
+      const filter = memoryFilter(at, level, { includeStackDocs });
       const semantic = (async () =>
         parseFindResult(
           await (
@@ -172,9 +193,9 @@ export function createMemory(
         return [];
       });
       const [vector, lexical] = await Promise.all([semantic, keywords]);
-      const hits = fuseRankings([vector, lexical]).slice(
+      const hits = diversifyBySource(fuseRankings([vector, lexical])).slice(
         0,
-        Math.max(1, Math.min(Number(limit) || 8, 30)),
+        Math.max(1, Math.min(Number(limit) || 3, 30)),
       );
       return { where: at, place: describePlace(at, level), hits };
     },

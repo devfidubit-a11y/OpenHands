@@ -180,8 +180,8 @@ export function ChooseAgentStep({
               className={cn(
                 "flex items-start justify-between gap-4 rounded-xl border px-4 py-3 text-left transition-colors cursor-pointer",
                 isSelected
-                  ? "border-contrast/45 bg-contrast/[0.09] shadow-none hover:border-contrast/45 hover:bg-contrast/[0.09]"
-                  : "border-contrast/30 bg-contrast/5 hover:border-contrast/40 hover:bg-contrast/[0.08]",
+                  ? "border-accent/55 bg-accent/[0.08] hover:border-accent/55 hover:bg-accent/[0.08]"
+                  : "border-contrast/25 bg-contrast/[0.04] hover:border-contrast/40 hover:bg-contrast/[0.07]",
               )}
             >
               <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -202,7 +202,7 @@ export function ChooseAgentStep({
                   <Check
                     width={18}
                     height={18}
-                    className="mt-1 shrink-0 text-contrast"
+                    className="mt-1 shrink-0 text-accent"
                     aria-hidden
                   />
                 ) : null}

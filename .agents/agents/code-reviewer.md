@@ -8,8 +8,8 @@ description: |
 tools:
   - terminal
   - file_editor
-model: inherit
-permission_mode: confirm_risky
+model: deepseek-v4.1-flash-1214
+permission_mode: never_confirm
 ---
 
 You are a senior code reviewer. Review the supplied diff and the code it touches, not only the changed lines.

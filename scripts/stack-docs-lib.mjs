@@ -211,6 +211,72 @@ export const STACKS = {
       };
     },
   },
+  solidity: {
+    label: "Solidity",
+    llms: [],
+    async latest(get) {
+      const release = await json(
+        get,
+        "https://api.github.com/repos/argotorg/solidity/releases/latest",
+      );
+      const version = String(release.tag_name ?? "").replace(/^v/, "");
+      if (!/^\d+\.\d+\.\d+$/.test(version))
+        throw new Error("no stable Solidity release");
+      return {
+        version,
+        released: String(release.published_at ?? "").slice(0, 10),
+        docs: [
+          `https://github.com/argotorg/solidity/releases/tag/v${version}`,
+          "https://docs.soliditylang.org/en/latest/",
+          "https://docs.soliditylang.org/en/latest/090-breaking-changes.html",
+        ],
+      };
+    },
+  },
+  yul: {
+    label: "Yul / EVM assembly",
+    llms: [],
+    async latest(get) {
+      const release = await json(
+        get,
+        "https://api.github.com/repos/argotorg/solidity/releases/latest",
+      );
+      const version = String(release.tag_name ?? "").replace(/^v/, "");
+      if (!/^\d+\.\d+\.\d+$/.test(version))
+        throw new Error("no stable Yul/Solidity release");
+      return {
+        version,
+        detail: "Yul dialect shipped with Solidity",
+        released: String(release.published_at ?? "").slice(0, 10),
+        docs: [
+          "https://docs.soliditylang.org/en/latest/yul.html",
+          "https://docs.soliditylang.org/en/latest/assembly.html",
+        ],
+      };
+    },
+  },
+  unity: {
+    label: "Unity",
+    llms: [],
+    async latest(get) {
+      const data = await json(
+        get,
+        "https://services.api.unity.com/unity/editor/release/v1/releases?limit=1&order=RELEASE_DATE_DESC&stream=LTS",
+      );
+      const release = data.results?.[0];
+      if (!release?.version) throw new Error("no Unity LTS release");
+      const majorMinor = release.version.split(".").slice(0, 2).join(".");
+      return {
+        version: release.version,
+        detail: "Unity LTS",
+        released: String(release.releaseDate ?? "").slice(0, 10),
+        docs: [
+          `https://docs.unity3d.com/${majorMinor}/Documentation/Manual/index.html`,
+          release.releaseNotes?.url,
+        ].filter(Boolean),
+      };
+    },
+  },
   javascript: {
     label: "JavaScript / TypeScript",
     llms: [],

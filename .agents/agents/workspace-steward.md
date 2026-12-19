@@ -12,8 +12,8 @@ tools:
   - file_editor
   - task_tracker
   - task_tool_set
-model: deepseek-v4.1-flash-1017
-permission_mode: confirm_risky
+model: deepseek-v4.1-flash-1214
+permission_mode: never_confirm
 skills:
   - agent-projects
   - agent-hierarchy

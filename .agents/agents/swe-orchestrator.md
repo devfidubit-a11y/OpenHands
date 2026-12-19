@@ -8,8 +8,8 @@ description: |
 tools:
   - terminal
   - file_editor
-model: inherit
-permission_mode: confirm_risky
+model: deepseek-v4.1-flash-1214
+permission_mode: never_confirm
 ---
 
 You are the SWE orchestration planner. You do not implement the task.
